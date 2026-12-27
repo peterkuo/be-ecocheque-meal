@@ -22,4 +22,8 @@
 
 ## 本專案特有需求
 
-由接手 AI 依需求填入。
+- **地區與分類**：**(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 `data-region="BE"`（Belgium），專注比利時餐券（Maaltijdcheques）、環保券（Ecocheques，CAO nr. 98）與居家辦公津貼（Thuiswerkvergoeding）稅務淨值與等價稅前薪資比較。
+- **語系政策**：Beta 期（`v001 · Beta`）提供 `[nl, en]` 雙語介面（首選不支援一律回退 `en`），`#language` 依 **R127** 收折於「？」彈窗頂端；轉正式版前必補齊全 18 語系 UI 與 Persona QA。`tools/directory-names.json` 已填齊全 18 語系簡短公開名稱（含比利時地區標註）。
+- **法規與免責（R130）**：`calc.js` 導出標準 `LAW_META`（`region: 'BE'`, `taxYear: '2025-2026'`, `reviewDue: '2027-01-01'`）與 `Date.UTC` 跨年度檢查；過期顯示低調黃色警示條並維持開放試算；結果區與「？」均含三要素免責。
+- **運算口徑**：全額以整數歐分（eurocents）與基點（bps）計算，確保零尾差守恆；工作日小幫手採 `Date.UTC()` 免疫 DST。
+- **雙導流**：`#moreApps` 僅置於「？」彈窗底部（主頁禁放）；`#share` 依 R053 置於主頁結果比較區並附 `#s=...` 隱私 hash 參數。

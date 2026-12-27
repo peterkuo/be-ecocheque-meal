@@ -1,41 +1,58 @@
 # be-ecocheque-meal 接手紀錄
 
-## 施工前查核與適用條件
+## 專案定位與地區標記
+- **產品名稱**：BE Meal & Eco Cheques（中文：比利時餐券與福利包淨值／荷蘭語：BE Maaltijd- & Ecocheques）
+- **Slug / Repo**：`be-ecocheque-meal` / `peterkuo/be-ecocheque-meal`（**待 GH 發布員統一建倉、推送、啟用 Pages 與投遞 directory-queue**）
+- **地區分類**：**(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 地區代碼：**`BE`**（`index.html` 已標記 `data-region="BE"`，公開清單須標記 `data-region="BE"`）。
+- **語系政策**：Beta 期產品內文 UI 提供 `nl` + `en`（其餘首選語系回退 `en`）；`#language` 依 **R127** 收折於「？」彈窗頂端，維持手機頂列單行 `45.7px ≤ 56px`。`tools/directory-names.json` 已填齊全 18 語系簡短名稱並附比利時地區標示（轉正式版前依 `languages.md` 補齊 18 語系 UI 與 Persona QA）。
+- **目前版本**：`v001 · Beta`（`version.js` 為 `v001`，頁首低調純文字顯示 `v001 · Beta by TaiOne`）。
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+## 核心功能與雙導流規範
+- **餐券（Maaltijdcheques，`calc.js`）**：預設比利時標準上限 `€8.00/天`（雇主 `€6.91` + 員工最低 `€1.09`），同時提供 2026 皇家法令 CAO 上限 `€10.00/天`（雇主 `€8.91` + 員工 `€1.09`）與自訂模式；支援工作天數與 `Date.UTC` 跨日區間工作日小幫手。
+- **環保券（Ecocheques，CAO nr. 98）**：`€250/年` 上限並依 FTE % 比例檢核合規性。
+- **居家辦公津貼（Thuiswerkvergoeding）**：預設 `€164.21/月`（2026/09 起 RSZ 免稅上限，並附 `€160.99` / `€157.83` 歷史預設），可於摺疊進階區加選私人網路 `+€20/月`、私人電腦 `+€20/月`、自訂邊際稅率與雇主 RSZ 費率。
+- **淨值 vs 稅前等價比較**：以整數歐分與基點運算（含 13.07% 員工 RSZ 與邊際 PIT），顯示員工免稅淨收益、等價稅前薪資、雇主成本比較與節省率、純 CSS 比例條與 A4 乾淨列印（`@media screen` 版 R105）。
+- **雙導流按鈕**：
+  - `#moreApps` 固定置於「？」彈窗底部（`#feedback` 旁），指向 `https://peterkuo.github.io/webApps/`，主頁無該連結。
+  - `#share` 依 R053 置於主頁結果比較操作列（附可讀比較摘要與 `#s=...` 隱私連結）。
 
-## 預覽編號
+## 18 語系一句話自然簡介草稿（R040，供 directory-queue 上架使用）
+- **en**：Compare Belgian Maaltijdcheques (€8/€10), Ecocheques (€250/yr), and home-office allowance against gross salary equivalent offline (Belgium only).
+- **zh-TW**：離線試算比利時餐券（每日 €8/€10）、環保券（每年 €250）與居家辦公津貼之免稅淨值與等價稅前薪資（僅適用比利時）。
+- **zh-CN**：离线试算比利时餐券（每日 €8/€10）、环保券（每年 €250）与居家办公津贴的免税净值及等价税前薪资（仅适用比利时）。
+- **ja**：ベルギーの食事券（日額€8/€10）、エコ券（年額€250）、在宅勤務手当の手取り価値と総支給換算をオフラインで比較します（ベルギー専用）。
+- **ko**：벨기에 식권(일 €8/€10), 에코체크(연 €250), 재택근무 수당의 비과세 순가치와 세전 급여 환산액을 오프라인으로 비교합니다(벨기에 전용).
+- **es**：Compara offline en Bélgica el valor neto de cheques comida (€8/€10), ecocheques (€250/año) y teletrabajo frente al salario bruto equivalente.
+- **pt**：Compare offline na Bélgica o valor líquido de vales-refeição (€8/€10), ecocheques (€250/ano) e teletrabalho face ao salário bruto equivalente.
+- **fr**：Comparez hors ligne en Belgique la valeur nette des chèques-repas (8 €/10 €), éco-chèques (250 €/an) et frais de télétravail au salaire brut équivalent.
+- **de**：Vergleichen Sie offline in Belgien den Nettowert von Essensschecks (€8/€10), Ökoschecks (€250/Jahr) und Homeoffice-Pauschale mit dem Bruttogehalt.
+- **it**：Confronta offline in Belgio il valore netto di buoni pasto (€8/€10), eco-buoni (€250/anno) e indennità smart working con lo stipendio lordo equivalente.
+- **ru**：Офлайн-калькулятор налоговой выгоды бельгийских талонов на обед (€8/€10), эко-чеков (€250/год) и компенсации удалённой работы против брутто-зарплаты (Бельгия).
+- **tr**：Belçika'da yemek çekleri (€8/€10), eko çekler (€250/yıl) ve evden çalışma ödeneğinin net değerini brüt maaş karşılığıyla çevrimdışı karşılaştırın.
+- **ar**：قارن دون إنترنت صافي قيمة قسائم الوجبات (€8/€10) والقسائم البيئية (€250/سنة) وبدل العمل المنزلي مقابل الراتب الإجمالي المكافئ في بلجيكا فقط.
+- **hi**：बेल्जियम में भोजन वाउचर (€8/€10), इको-वाउचर (€250/वर्ष) और होम-ऑफ़िस भत्ते के कर-मुक्त शुद्ध मूल्य की समतुल्य सकल वेतन से ऑफ़लाइन तुलना करें।
+- **bn**：বেলজিয়ামের খাবার ভাউচার (€8/€10), ইকো-ভাউচার (€250/বছর) এবং হোম-অফিস ভাতার করমুক্ত নিট মূল্য সমতুল্য মোট বেতনের সাথে অফলাইনে তুলনা করুন।
+- **id**：Bandingkan offline nilai bersih bebas pajak voucher makan (€8/€10), ecocheque (€250/tahun), dan tunjangan kerja dari rumah terhadap gaji bruto di Belgia.
+- **vi**：So sánh ngoại tuyến tại Bỉ giá trị ròng miễn thuế của phiếu ăn (€8/€10), phiếu sinh thái (€250/năm) và phụ cấp làm việc tại nhà so với lương gộp tương đương.
+- **th**：คำนวณและเปรียบเทียบมูลค่าสุทธิปลอดภาษีของคูปองอาหาร (€8/€10), อีโคคูปอง (€250/ปี) และค่าทำงานที่บ้านกับเงินเดือนก่อนหักภาษีแบบออฟไลน์ (เฉพาะเบลเยียม)
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
+## 本機預覽、測試與品質閘門結果
+- `node tools/icons.mjs`：PASS（產出專屬幾何票券 PNG 180/192/512）
+- `node tools/prepare-preview.mjs`：PASS（`v001`，建置 `offline.html`）
+- `node --test tools/verify.mjs`：20/20 PASS（含 `LAW_META`、`Date.UTC` 跨期與工作日檢核、€8/€10 餐券／€250 環保券／€164.21 居家辦公整數歐分守恆、`nl`+`en` 語系回退、18 語 `directory-names.json`、雙導流白名單與 SW 一致性）
+- `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs be-ecocheque-meal --strict`：PASS（0 error, 0 warn）
+- `node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs be-ecocheque-meal`：PASS（8/8 gates）
+- **雙端實機量測（隔離 Context R160）**：
+  - 桌機 `1280×800`：`headerH=44px`、`shRatio=1.08`、`scrollW=1265 === clientW=1265`（完整首屏呈現）
+  - 手機 `390×844`：Tab1 `headerH=45.7px`、`shRatio=1.49`、`scrollW=390 === clientW=390`；Tab2 `shRatio=1.49`、`scrollW=390 === clientW=390`
+- **獨立唯讀「評審團 2.1」最終評分**：**96 / 100（PASS）**（初評 94 分 → 修齊 3 項 P2 微調後複檢 **96 / 100，零 P0 / 零 P1 / 零未解 P2**；R105/R110/R099/R053/R127/R130 全數 Pass）。
 
-## 歷史版本
+## GitHub 儲存庫、Pages 與公開目錄狀態
+- **本機 Git**：已初始化 `main` 分支並完成乾淨本機提交（`v001 · Beta`）。
+- **待辦（GH 單線解耦）**：**待 GH 發布員統一建倉（`peterkuo/be-ecocheque-meal`，Public）、推送 `main`、啟用 GitHub Pages（`main` `/` 根目錄）與投遞 `directory-queue`（標註 `data-region="BE"`、`Beta` 標籤）**。
+- **預計 Pages 正式網址**：`https://peterkuo.github.io/be-ecocheque-meal/`
+- **Local 測試清單**：已透過 `catalog.mjs --add be-ecocheque-meal "BE Meal & Eco Cheques"` 登記。
 
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
-
-## 正式站瀏覽統計
-
-- 使用 taione 的 GoatCounter，限定正式站 /be-ecocheque-meal/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
-
-## 共用測試清單
-
-依 webapp-kit 的 publishing.md 把 be-ecocheque-meal 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
-
-## GitHub 公開目錄與頂端驗收
-
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
-
-## 專案狀態
-
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
-
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
-
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+## 法規常數與免責依據
+- `calc.js` 導出 `LAW_META = { region: 'BE', taxYear: '2025-2026', effectiveFrom: '2025-01-01', reviewDue: '2027-01-01', authority: 'RSZ / ONSS & FOD Financiën / SPF Finances', officialUrl: ... }`；系統日期達 `reviewDue` 自動顯示 `#lawExpiryBanner` 低調黃條提醒核對最新官方公告，同時維持開放試算。
+- 主畫面結果區底部與「？」說明彈窗均含三要素免責：「僅供本機試算參考／非正式法律、稅務或人資意見／2025–2026 年度與 RSZ/ONSS & FOD Financiën 來源」。

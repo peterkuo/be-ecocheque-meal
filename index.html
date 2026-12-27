@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="BE">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="be-ecocheque-meal — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Belgium salary perks calculator: Maaltijdcheques (€8/day max: €6.91 employer + €1.09 employee, or €10 CAO), Ecocheques (€250/yr), and home-office allowance vs gross salary equivalent. 100% offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="be-ecocheque-meal">
-  <meta property="og:description" content="be-ecocheque-meal — a simple offline counter for phones, tablets and desktops.">
-  <title>be-ecocheque-meal</title>
+  <meta property="og:title" content="BE Meal &amp; Eco Cheques">
+  <meta property="og:description" content="Compare Belgian Maaltijdcheques, Ecocheques (€250/yr), and home-office allowance against gross salary equivalent offline.">
+  <title>BE Meal &amp; Eco Cheques</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,29 +25,398 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
-    <header>
-      <strong dir="ltr">be-ecocheque-meal</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+  <main data-region="BE">
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">BE Meal &amp; Eco Cheques</strong>
+          <span class="region-badge" data-text="regionBadge" dir="ltr">BE Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="lawExpiryBanner" class="law-banner" role="status" hidden>
+      <svg class="banner-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>
+      <span id="lawExpiryText"></span>
+    </div>
+
+    <div class="mobile-summary-strip" aria-live="polite">
+      <div class="strip-cell">
+        <span class="strip-lbl" data-text="mobileNetLabel">Net Perks / yr</span>
+        <strong id="stripNetVal" class="num" dir="ltr">€ 0.00</strong>
+      </div>
+      <div class="strip-cell strip-cell-right">
+        <span class="strip-lbl" data-text="mobileGrossLabel">Gross Equiv. / yr</span>
+        <strong id="stripGrossVal" class="num" dir="ltr">€ 0.00</strong>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button id="tabInputs" type="button" role="tab" aria-selected="true" aria-controls="panelInputs" data-tab="inputs" data-text="tabInputs">Perks Setup</button>
+      <button id="tabResult" type="button" role="tab" aria-selected="false" aria-controls="panelResult" data-tab="result" data-text="tabResult">Net vs Gross</button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelInputs" class="panel is-active" aria-labelledby="tabInputs">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="secMealTitle">1. Maaltijdcheques (Meal Vouchers)</h2>
+            <span id="mealPill" class="pill pill-ok" dir="ltr">€6.91 er + €1.09 emp</span>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="regimeLabel">Statutory regime</span>
+            <div class="seg-grid-3" role="group">
+              <button type="button" class="seg-btn" data-regime="cao8" aria-pressed="true">
+                <strong data-text="regimeCao8">€8.00 / day</strong>
+                <small data-text="regimeCao8Sub">€6.91 er + €1.09 emp</small>
+              </button>
+              <button type="button" class="seg-btn" data-regime="cao10" aria-pressed="false">
+                <strong data-text="regimeCao10">€10.00 / day</strong>
+                <small data-text="regimeCao10Sub">2026 CAO max (€8.91 er)</small>
+              </button>
+              <button type="button" class="seg-btn" data-regime="custom" aria-pressed="false">
+                <strong data-text="regimeCustom">Custom</strong>
+                <small data-text="regimeCustomSub">Manual face &amp; share</small>
+              </button>
+            </div>
+          </div>
+
+          <div id="mealCustomRow" class="two-col-fields" hidden>
+            <label class="field">
+              <span class="label" data-text="mealFaceLabel">Face value / day (€)</span>
+              <div class="input-box">
+                <span class="prefix" aria-hidden="true">€</span>
+                <input id="mealFaceInput" type="text" inputmode="decimal" size="1" dir="ltr" value="8.00">
+              </div>
+            </label>
+            <label class="field">
+              <span class="label" data-text="mealEmpLabel">Employee share / day (€)</span>
+              <div class="input-box">
+                <span class="prefix" aria-hidden="true">€</span>
+                <input id="mealEmpInput" type="text" inputmode="decimal" size="1" dir="ltr" value="1.09">
+              </div>
+            </label>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="workedDaysInput" class="label" data-text="workedDaysLabel">Worked days / year</label>
+              <span class="unit-note num" dir="ltr" id="mealDaySummary">220 × €6.91 = €1,520.20</span>
+            </div>
+            <div class="input-with-presets">
+              <div class="input-box">
+                <input id="workedDaysInput" type="number" inputmode="numeric" size="1" min="0" max="265" step="1" dir="ltr" value="220">
+                <span class="suffix" data-text="daysUnit">days</span>
+              </div>
+              <div class="preset-row" role="group" aria-label="Worked days presets">
+                <button type="button" class="preset-btn" data-days="200">200</button>
+                <button type="button" class="preset-btn" data-days="220">220</button>
+                <button type="button" class="preset-btn" data-days="231">231</button>
+                <button type="button" class="preset-btn" data-days="0">0</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="secEcoHomeTitle">2. Ecocheques &amp; Home-Office</h2>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="ecoInput" class="label" data-text="ecoLabel">Ecocheques / year (€)</label>
+              <span id="ecoHint" class="hint-inline">Max €250/yr at 100% FTE</span>
+            </div>
+            <div class="input-with-presets">
+              <div class="input-box">
+                <span class="prefix" aria-hidden="true">€</span>
+                <input id="ecoInput" type="text" inputmode="decimal" size="1" dir="ltr" value="250.00">
+              </div>
+              <div class="preset-row" role="group" aria-label="Ecocheques presets">
+                <button type="button" class="preset-btn" data-eco="25000">€250</button>
+                <button type="button" class="preset-btn" data-eco="20000">€200</button>
+                <button type="button" class="preset-btn" data-eco="12500">€125</button>
+                <button type="button" class="preset-btn" data-eco="0">€0</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="homeOfficeInput" class="label" data-text="homeLabel">Home-office allowance / month (€)</label>
+              <span id="homeHint" class="hint-inline">RSZ max: €164.21/mo</span>
+            </div>
+            <div class="input-with-presets">
+              <div class="input-box">
+                <span class="prefix" aria-hidden="true">€</span>
+                <input id="homeOfficeInput" type="text" inputmode="decimal" size="1" dir="ltr" value="164.21">
+              </div>
+              <div class="preset-row" role="group" aria-label="Home-office presets">
+                <button type="button" class="preset-btn" data-home="16421">€164.21</button>
+                <button type="button" class="preset-btn" data-home="16099">€160.99</button>
+                <button type="button" class="preset-btn" data-home="15783">€157.83</button>
+                <button type="button" class="preset-btn" data-home="0">€0</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="homeMonthsInput" class="label" data-text="homeMonthsLabel">Active months / year</label>
+              <span class="unit-note num" dir="ltr" id="homeAnnualPreview">12 × €164.21 = €1,970.52</span>
+            </div>
+            <div class="input-with-presets">
+              <div class="input-box">
+                <input id="homeMonthsInput" type="number" inputmode="numeric" size="1" min="0" max="12" step="1" dir="ltr" value="12">
+                <span class="suffix" data-text="monthsUnit">mo</span>
+              </div>
+              <div class="preset-row" role="group" aria-label="Months presets">
+                <button type="button" class="preset-btn" data-months="12">12</button>
+                <button type="button" class="preset-btn" data-months="11">11</button>
+                <button type="button" class="preset-btn" data-months="6">6</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="secTaxTitle">3. Gross Equivalence Benchmark</h2>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="pitBracketLabel">Employee marginal tax rate (incl. municipal)</span>
+            <div class="seg-grid-3" role="group">
+              <button type="button" class="seg-btn" data-pit="4280" aria-pressed="false">
+                <strong data-text="pit40">42.8%</strong>
+                <small data-text="pit40Sub">40% + ~7% mun.</small>
+              </button>
+              <button type="button" class="seg-btn" data-pit="4815" aria-pressed="true">
+                <strong data-text="pit45">48.15%</strong>
+                <small data-text="pit45Sub">45% + ~7% mun.</small>
+              </button>
+              <button type="button" class="seg-btn" data-pit="5350" aria-pressed="false">
+                <strong data-text="pit50">53.5%</strong>
+                <small data-text="pit50Sub">50% + ~7% mun.</small>
+              </button>
+            </div>
+            <small class="muted" data-text="pitInfoNote">Includes statutory 13.07% employee RSZ + selected marginal tax rate.</small>
+          </div>
+
+          <details id="advancedBox" class="advanced-box">
+            <summary data-text="advancedSummary">Optional add-ons, FTE &amp; workday counter</summary>
+            <div class="advanced-body">
+              <div class="toggle-group">
+                <button id="toggleInternet" type="button" class="toggle-btn" aria-pressed="false">
+                  <svg class="check-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path class="tick" d="M7.5 12.5l3 3 6-6.5"/></svg>
+                  <span data-text="toggleInternetLabel">Private internet allowance (+€20.00 / mo)</span>
+                </button>
+                <button id="togglePc" type="button" class="toggle-btn" aria-pressed="false">
+                  <svg class="check-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path class="tick" d="M7.5 12.5l3 3 6-6.5"/></svg>
+                  <span data-text="togglePcLabel">Private computer allowance (+€20.00 / mo)</span>
+                </button>
+              </div>
+
+              <div class="three-col-fields">
+                <label class="field">
+                  <span class="label" data-text="fteLabel">Work schedule FTE (%)</span>
+                  <div class="input-box">
+                    <input id="ftePctInput" type="number" inputmode="numeric" size="1" min="10" max="100" step="5" dir="ltr" value="100">
+                    <span class="suffix">%</span>
+                  </div>
+                </label>
+                <label class="field">
+                  <span class="label" data-text="customPitLabel">Custom marginal PIT (%)</span>
+                  <div class="input-box">
+                    <input id="pitPctInput" type="text" inputmode="decimal" size="1" dir="ltr" value="48.15">
+                    <span class="suffix">%</span>
+                  </div>
+                </label>
+                <label class="field">
+                  <span class="label" data-text="erRszLabel">Employer RSZ rate (%)</span>
+                  <div class="input-box">
+                    <input id="erRszInput" type="text" inputmode="decimal" size="1" dir="ltr" value="25.00">
+                    <span class="suffix">%</span>
+                  </div>
+                </label>
+              </div>
+
+              <div class="field">
+                <span class="label" data-text="workdayHelperLabel">Count weekdays (Mon–Fri) between dates</span>
+                <div class="date-helper-row">
+                  <div class="input-box"><input id="workdayStart" type="date" size="1" dir="ltr" aria-label="Start date"></div>
+                  <div class="input-box"><input id="workdayEnd" type="date" size="1" dir="ltr" aria-label="End date"></div>
+                  <button id="applyWorkdaysBtn" type="button" class="btn-secondary" data-text="applyWorkdays">Use days</button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="panelResult" class="panel" aria-labelledby="tabResult">
+        <div class="card hero-card" aria-live="polite">
+          <div class="card-head">
+            <span class="label" data-text="heroNetLabel">Tax-Free Employee Net Value</span>
+            <span id="complianceBadge" class="pill pill-ok" data-text="statusCompliant">RSZ &amp; Tax Exempt</span>
+          </div>
+
+          <div class="hero-value-row">
+            <output id="heroNetValue" class="num" dir="ltr">€ 3,740.72</output>
+            <span class="hero-period" dir="ltr">/ yr</span>
+          </div>
+          <div id="heroSub" class="hero-sub num" dir="ltr">€ 311.73 / mo net · € 1,760.00 total voucher power</div>
+
+          <div class="kpi-grid">
+            <div class="kpi-cell">
+              <span class="kpi-lbl" data-text="kpiGrossLabel">Gross Salary Equiv.</span>
+              <strong id="kpiGrossVal" class="num" dir="ltr">€ 8,299.21</strong>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-lbl" data-text="kpiCostLabel">Employer Cost (Perks / Gross)</span>
+              <strong id="kpiCostVal" class="num" dir="ltr">€ 3,741 vs € 10,374</strong>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-lbl" data-text="kpiSavingsLabel">Employer Cost Saved</span>
+              <strong id="kpiSavingsVal" class="num accent-text" dir="ltr">63.9% · € 6,633</strong>
+            </div>
+          </div>
+
+          <div class="bar-compare">
+            <div class="bar-title" data-text="barSectionTitle">Where €1 of Gross Employer Cost Goes</div>
+            <div class="bar-row">
+              <span class="bar-name" data-text="barPerksLabel">Tax-free Perks</span>
+              <div class="bar-track" aria-hidden="true">
+                <div id="barPerkNet" class="seg-net" style="width: 100%"></div>
+              </div>
+              <span id="barPerkPct" class="bar-pct num" dir="ltr">100%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-name" data-text="barGrossLabel">Cash Gross Salary</span>
+              <div class="bar-track" aria-hidden="true">
+                <div id="barGrossNet" class="seg-net" style="width: 36%"></div>
+                <div id="barGrossEmpTax" class="seg-tax" style="width: 44%"></div>
+                <div id="barGrossErRsz" class="seg-rsz" style="width: 20%"></div>
+              </div>
+              <span id="barGrossNetPct" class="bar-pct num" dir="ltr">36.1%</span>
+            </div>
+            <div class="bar-legend">
+              <span><i class="dot seg-net"></i><span data-text="legendNet">Employee Net</span></span>
+              <span><i class="dot seg-tax"></i><span data-text="legendEmpTax">Emp. RSZ + PIT</span></span>
+              <span><i class="dot seg-rsz"></i><span data-text="legendErRsz">Er. RSZ</span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card breakdown-card">
+          <h2 class="card-title" data-text="breakdownTitle">Annual Package Breakdown</h2>
+          <div class="table-wrap">
+            <table class="bd-table">
+              <thead>
+                <tr>
+                  <th data-text="colItem">Component</th>
+                  <th class="num-col" data-text="colNet">Emp. Net</th>
+                  <th class="num-col" data-text="colErCost">Er. Cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div id="bdMealTitle" class="row-main">Maaltijdcheques</div>
+                    <div id="bdMealSub" class="row-sub num"></div>
+                  </td>
+                  <td id="bdMealNet" class="num-col num" dir="ltr">€ 0.00</td>
+                  <td id="bdMealEr" class="num-col num" dir="ltr">€ 0.00</td>
+                </tr>
+                <tr>
+                  <td>
+                    <div id="bdEcoTitle" class="row-main">Ecocheques</div>
+                  </td>
+                  <td id="bdEcoNet" class="num-col num" dir="ltr">€ 0.00</td>
+                  <td id="bdEcoEr" class="num-col num" dir="ltr">€ 0.00</td>
+                </tr>
+                <tr>
+                  <td>
+                    <div id="bdHomeTitle" class="row-main">Home-office allowance</div>
+                    <div id="bdHomeExtras" class="row-sub num" hidden></div>
+                  </td>
+                  <td id="bdHomeNet" class="num-col num" dir="ltr">€ 0.00</td>
+                  <td id="bdHomeEr" class="num-col num" dir="ltr">€ 0.00</td>
+                </tr>
+                <tr class="row-total">
+                  <td data-text="rowTotalPerks">Total Tax-Free Perks</td>
+                  <td id="bdTotalNet" class="num-col num accent-text" dir="ltr">€ 0.00</td>
+                  <td id="bdTotalEr" class="num-col num accent-text" dir="ltr">€ 0.00</td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="row-main" data-text="rowGrossEquiv">Equivalent Gross Salary</div>
+                    <div id="bdGrossDetail" class="row-sub num"></div>
+                  </td>
+                  <td id="bdGrossNet" class="num-col num" dir="ltr">€ 0.00</td>
+                  <td id="bdGrossSal" class="num-col num" dir="ltr">€ 0.00</td>
+                </tr>
+                <tr class="row-compare">
+                  <td id="bdGrossErTitle">Gross Employer Cost (+25% RSZ)</td>
+                  <td id="bdGrossFinalNet" class="num-col num" dir="ltr">€ 0.00</td>
+                  <td id="bdGrossErCost" class="num-col num" dir="ltr">€ 0.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="action-row">
+            <button id="share" type="button" class="btn-primary" data-role="share">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+              <span data-text="share">Share comparison</span>
+            </button>
+            <button id="copySummary" type="button" class="btn-secondary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copySummary">Copy summary</span>
+            </button>
+            <button id="printBtn" type="button" class="btn-secondary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span data-text="printReport">Print A4</span>
+            </button>
+            <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+          </div>
+
+          <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+        </div>
+      </section>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
     <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+      <h2 id="guide" data-text="help">Help &amp; Belgian Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
     <div class="lang-row">
       <label for="language" data-text="language">Language</label>
       <select id="language" aria-label="Language"></select>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">Belgium 2025–2026 Legal Basis</h3>
+      <p data-text="rulesMealNote"></p>
+      <p data-text="rulesEcoNote"></p>
+      <p data-text="rulesHomeNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>
@@ -68,6 +438,7 @@
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
@@ -77,6 +448,10 @@
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>
