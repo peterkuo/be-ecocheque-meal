@@ -56,3 +56,11 @@
 ## 法規常數與免責依據
 - `calc.js` 導出 `LAW_META = { region: 'BE', taxYear: '2025-2026', effectiveFrom: '2025-01-01', reviewDue: '2027-01-01', authority: 'RSZ / ONSS & FOD Financiën / SPF Finances', officialUrl: ... }`；系統日期達 `reviewDue` 自動顯示 `#lawExpiryBanner` 低調黃條提醒核對最新官方公告，同時維持開放試算。
 - 主畫面結果區底部與「？」說明彈窗均含三要素免責：「僅供本機試算參考／非正式法律、稅務或人資意見／2025–2026 年度與 RSZ/ONSS & FOD Financiën 來源」。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T18:24:11.397Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/be-ecocheque-meal（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/be-ecocheque-meal/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs be-ecocheque-meal --sync --queue` 投遞至 `webApps` 待合批收錄。
