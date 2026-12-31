@@ -1,0 +1,14 @@
+{
+  "shellVersion": "1.1.0-shell",
+  "slug": "be-ecocheque-meal",
+  "defaultLang": "nl",
+  "accent": "#15803d",
+  "accentSoft": "#f0fdf4",
+  "hashes": {
+    "calc-shell.js": "b0179bcbbbf1a5904df55312889423a5b1330aedc36fe9255d317654d29b877f",
+    "sw.js": "46225f16d5935bf3a66f5597b60f0aab7c5473355d24c1cb4f34ad65b3a73c23",
+    "site.js": "fa42c91702c6f6c5861378ce21cb0e845ad8e1ab375f8753ca435390d2c3e83e",
+    "download.js": "43a8721a887a790570d7b171551ee207b28b5bc816df82a37caeff9c4b43920d",
+    "style.css": "6dc47ba2900f919a922f54e076063c4ced81728705e352092bdb1be36ae33448"
+  }
+}

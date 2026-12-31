@@ -1,0 +1,80 @@
+{
+  "slug": "be-ecocheque-meal",
+  "region": "BE",
+  "modelFamily": "M04",
+  "defaultLang": "nl",
+  "themeColor": "#15803d",
+  "bgColor": "#f7f7f4",
+  "displayNameEn": "BE Meal & Eco Cheques",
+  "displayNameZh": "比利時餐券與環保券試算",
+  "shortName": "BE Meal & Eco Cheques",
+  "descriptionEn": "Calculate Belgium 2026 RSZ/ONSS meal vouchers (€10.00/day max: €8.91 employer + €1.09 employee, plus optional 2025 €8.00 comparison) and CAO nr. 98 ecocheques (€250/yr prorated by FTE & months) vs gross salary equivalent offline.",
+  "langs": ["nl", "fr", "en", "zh-TW"],
+  "presets": {
+    "max2026": {
+      "mealRegime": "cao10",
+      "employerSharePerDayEur": "8.91",
+      "employeeSharePerDayEur": "1.09",
+      "workedDays": "220",
+      "annualEcochequesEur": "250.00",
+      "ftePct": "100",
+      "workedMonths": "12",
+      "marginalTaxBps": "4815"
+    },
+    "legacy2025": {
+      "mealRegime": "cao8",
+      "employerSharePerDayEur": "6.91",
+      "employeeSharePerDayEur": "1.09",
+      "workedDays": "220",
+      "annualEcochequesEur": "250.00",
+      "ftePct": "100",
+      "workedMonths": "12",
+      "marginalTaxBps": "4815"
+    },
+    "partTime80": {
+      "mealRegime": "cao10",
+      "employerSharePerDayEur": "8.91",
+      "employeeSharePerDayEur": "1.09",
+      "workedDays": "176",
+      "annualEcochequesEur": "200.00",
+      "ftePct": "80",
+      "workedMonths": "12",
+      "marginalTaxBps": "4280"
+    },
+    "overCapCheck": {
+      "mealRegime": "cao10",
+      "employerSharePerDayEur": "9.00",
+      "employeeSharePerDayEur": "1.09",
+      "workedDays": "220",
+      "annualEcochequesEur": "300.00",
+      "ftePct": "100",
+      "workedMonths": "12",
+      "marginalTaxBps": "5350"
+    }
+  },
+  "directoryNames": {
+    "en": "BE Meal & Eco Cheques",
+    "zh-TW": "比利時餐券與環保券試算",
+    "zh-CN": "比利时餐券与环保券试算",
+    "ja": "ベルギー食事券・エコ券試算",
+    "ko": "벨기에 식권·에코체크 계산기",
+    "es": "Cheques comida y eco (BE)",
+    "pt": "Vales refeição e eco (BE)",
+    "fr": "Chèques-repas & éco (BE)",
+    "de": "BE Essens- & Ökoschecks",
+    "it": "Buoni pasto ed eco (BE)",
+    "ru": "Талоны на обед и эко (BE)",
+    "tr": "Belçika Yemek ve Eko Çeki",
+    "ar": "قسائم الوجبات والبيئة (بلجيكا)",
+    "hi": "बेल्जियम भोजन व इको वाउचर",
+    "bn": "বেলজিয়াম খাবার ও ইকো ভাউচার",
+    "id": "Voucher Makan & Eko Belgia",
+    "vi": "Phiếu ăn & sinh thái Bỉ",
+    "th": "คำนวณคูปองอาหารเบลเยียม"
+  },
+  "lawScopeZh": "比利時 2026 RSZ/ONSS 餐券（預設 2026 新制上限 €10.00/日：雇主最高 €8.91 + 員工最低 €1.09；可切換 2025 舊制 €8.00 比較）與 CAO nr. 98 環保券（全職每年 €250 依 FTE 與月數按比例折算）及等值稅前薪資對照之桌機雙欄、手機觸控與 A4 列印",
+  "taskSummaryZh": "比利時 2026 餐券（€10.00/€8.91/€1.09）與環保券（€250/年 FTE 按比例）免稅合規檢核、等值稅前薪資比較、CSV 匯出與 A4 列印",
+  "phoneMinimumZh": "觸控目標 ≥ 44px，首屏即見 3 項核心 KPI 指標（雇主淨福利、總購買力、等值稅前薪）與合規狀態",
+  "phoneReasonZh": "行動裝置快速檢核比利時 2026 新制 €10 餐券與 €250 環保券 RSZ 免稅合規與年額",
+  "desktopReasonZh": "桌面瀏覽器核對比利時 2026 RSZ/ONSS 法定上限、按比例折算明細、等值稅前薪資並匯出 CSV 或列印 A4 存檔"
+}

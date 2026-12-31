@@ -1,0 +1,327 @@
+{
+  "amount": {
+    "digits": 2,
+    "decimal": ".",
+    "group": ",",
+    "allowGrouping": false,
+    "allowSpaceGrouping": false,
+    "signed": false,
+    "empty": null,
+    "zero": 0,
+    "grouped": [
+      "1,000.00",
+      null
+    ],
+    "min": "0",
+    "max": "100000",
+    "extra": [
+      [
+        "0",
+        0
+      ],
+      [
+        "8.91",
+        891
+      ],
+      [
+        "1.09",
+        109
+      ],
+      [
+        "250.00",
+        25000
+      ],
+      [
+        "-1.00",
+        null
+      ],
+      [
+        "8.915",
+        null
+      ]
+    ],
+    "basis": "BE-EUR-AMOUNT: Strict non-negative EUR parser (0.00..1000.00, 2 decimal places / cents, ungrouped, unsigned)"
+  },
+  "fields": {
+    "mealRegimeField": {
+      "field": "mealRegime",
+      "outputId": "mealCapEmployerCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "cao8",
+        691
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "cao12",
+          null
+        ],
+        [
+          "2026",
+          null
+        ]
+      ],
+      "basis": "Belgian meal voucher statutory regime enum (cao10 = 2026 €10/€8.91 default; cao8 = 2025 €8/€6.91 legacy)"
+    },
+    "employerShareField": {
+      "field": "employerSharePerDayEur",
+      "outputId": "annualEmployerMealCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "6.91",
+        152020
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-0.01",
+          null
+        ],
+        [
+          "50.01",
+          null
+        ],
+        [
+          "1,000.00",
+          null
+        ],
+        [
+          "8.915",
+          null
+        ]
+      ],
+      "basis": "Employer meal voucher share per worked day in EUR (0.00..50.00, ungrouped, <=2dp)"
+    },
+    "employeeShareField": {
+      "field": "employeeSharePerDayEur",
+      "outputId": "annualEmployeeMealCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "2.00",
+        44000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "50.01",
+          null
+        ],
+        [
+          "1.095",
+          null
+        ]
+      ],
+      "basis": "Employee meal voucher share per worked day in EUR (0.00..50.00, ungrouped, <=2dp)"
+    },
+    "workedDaysField": {
+      "field": "workedDays",
+      "outputId": "annualNominalMealCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "20",
+        20000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "367",
+          null
+        ],
+        [
+          "220.5",
+          null
+        ]
+      ],
+      "basis": "Effectively worked days integer (0..366)"
+    },
+    "annualEcochequesField": {
+      "field": "annualEcochequesEur",
+      "outputId": "ecoCompliant",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "300.00",
+        false
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "1000.01",
+          null
+        ],
+        [
+          "1,000.00",
+          null
+        ],
+        [
+          "250.001",
+          null
+        ]
+      ],
+      "basis": "Annual ecocheque allocation in EUR (0.00..1000.00, ungrouped, <=2dp)"
+    },
+    "ftePctField": {
+      "field": "ftePct",
+      "outputId": "ecoProratedCapCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "80",
+        20000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "9",
+          null
+        ],
+        [
+          "101",
+          null
+        ],
+        [
+          "80.5",
+          null
+        ]
+      ],
+      "basis": "Work schedule FTE percentage integer (10..100)"
+    },
+    "workedMonthsField": {
+      "field": "workedMonths",
+      "outputId": "ecoProratedCapCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "6",
+        12500
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "0",
+          null
+        ],
+        [
+          "13",
+          null
+        ],
+        [
+          "6.5",
+          null
+        ]
+      ],
+      "basis": "Worked months in reference period integer (1..12)"
+    },
+    "marginalTaxBpsField": {
+      "field": "marginalTaxBps",
+      "outputId": "grossEquivAnnualCents",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "4280",
+        444494
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "4500",
+          null
+        ],
+        [
+          "50%",
+          null
+        ]
+      ],
+      "basis": "Employee marginal PIT + municipal surcharge enum (4280 / 4815 / 5350 bps)"
+    }
+  },
+  "boundaries": {
+    "mealEmployerCap2026Cliff": {
+      "field": "employerSharePerDayEur",
+      "outputId": "mealCompliant",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "8.90",
+        true
+      ],
+      "at": [
+        "8.91",
+        true
+      ],
+      "after": [
+        "8.92",
+        false
+      ],
+      "basis": "2026 RSZ meal voucher employer cap €8.91/day: <= €8.91 compliant, €8.92 non-compliant"
+    },
+    "mealEmployeeMinCliff": {
+      "field": "employeeSharePerDayEur",
+      "outputId": "mealCompliant",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "1.08",
+        false
+      ],
+      "at": [
+        "1.09",
+        true
+      ],
+      "after": [
+        "1.10",
+        false
+      ],
+      "basis": "RSZ statutory minimum €1.09/day employee share (with €8.91 employer: €1.08 < €1.09 fails min; €1.09 = €10.00 passes; €1.10 pushes nominal to €10.01 > €10.00 cap)"
+    },
+    "ecoCap250Cliff": {
+      "field": "annualEcochequesEur",
+      "outputId": "ecoCompliant",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "249.99",
+        true
+      ],
+      "at": [
+        "250.00",
+        true
+      ],
+      "after": [
+        "250.01",
+        false
+      ],
+      "basis": "CAO nr. 98 full-time ecocheque annual ceiling €250.00: <= €250.00 compliant, €250.01 non-compliant"
+    }
+  }
+}

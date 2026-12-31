@@ -1,572 +1,490 @@
 'use strict';
 
-const el = id => document.getElementById(id);
-const storageKey = 'be-ecocheque-meal.language';
-const stateKey = 'be-ecocheque-meal.state.v1';
-const language = el('language');
-const dialog = document.querySelector('dialog');
-const toast = el('toast');
-const toastText = el('toastText');
-const undoBtn = el('undoBtn');
-
-let state = loadInitialState();
-let activeTab = 'inputs';
-let lastUndoSnapshot = null;
-let toastTimer = 0;
-
-function showToast(message, options = {}) {
-  if (!toast || !toastText) return;
-  const durationMs = options.durationMs ?? 1800;
-  clearTimeout(toastTimer);
-  toastText.textContent = String(message ?? '');
-  if (options.canUndo && undoBtn) {
-    undoBtn.hidden = false;
-    toast.classList.add('has-action');
-  } else if (undoBtn) {
-    undoBtn.hidden = true;
-    toast.classList.remove('has-action');
-  }
-  if (typeof toast.showPopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    try { toast.showPopover(); } catch {}
-  }
-  toast.classList.add('show');
-  toastTimer = setTimeout(() => {
-    toast.classList.remove('show', 'has-action');
-    if (undoBtn) undoBtn.hidden = true;
-    if (typeof toast.hidePopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    }
-  }, durationMs);
-}
-
-function loadInitialState() {
-  const fromHash = typeof location !== 'undefined' ? decodeShareHash(location.hash) : null;
-  if (fromHash) return fromHash;
-  try {
-    const raw = localStorage.getItem(stateKey);
-    if (!raw) return normalizeConfig(DEFAULT_CONFIG);
-    const parsed = JSON.parse(raw);
-    return normalizeConfig(parsed);
-  } catch {
-    return normalizeConfig(DEFAULT_CONFIG);
-  }
-}
-
-function saveState() {
-  try {
-    localStorage.setItem(stateKey, JSON.stringify({ ...state, schemaVersion: 1 }));
-  } catch {
-    // Ignore storage quota or private mode restrictions cleanly.
-  }
-}
-
-let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-try { choice ||= matchLanguage(localStorage.getItem(storageKey)); } catch {}
-el('version').textContent = RELEASE;
-language.add(new Option('', 'auto'));
-for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
-
-function currentLang() {
-  return choice || detectLanguage(navigator.languages, navigator.language);
-}
-
-function formatEur(cents, decimals = 2) {
-  const value = cents / 100;
-  return '€ ' + value.toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals
-  });
-}
-
-function formatPlainDec(num, decimals = 2) {
-  return Number(num).toFixed(decimals);
-}
-
-function parseLocaleDecimal(raw) {
-  if (typeof raw !== 'string') return NaN;
-  const cleaned = raw.trim().replace(/\s+/g, '').replace(',', '.');
-  if (!cleaned) return NaN;
-  return Number(cleaned);
-}
-
-function fillTemplate(tpl, vars) {
-  let out = String(tpl ?? '');
-  for (const [k, v] of Object.entries(vars)) {
-    out = out.replaceAll('{' + k + '}', String(v));
-  }
-  return out;
-}
-
-function switchTab(tab) {
-  activeTab = tab === 'result' ? 'result' : 'inputs';
-  const isInputs = activeTab === 'inputs';
-  el('tabInputs').setAttribute('aria-selected', String(isInputs));
-  el('tabResult').setAttribute('aria-selected', String(!isInputs));
-  el('panelInputs').classList.toggle('is-active', isInputs);
-  el('panelResult').classList.toggle('is-active', !isInputs);
-}
-
-el('tabInputs').onclick = () => switchTab('inputs');
-el('tabResult').onclick = () => switchTab('result');
-
-function syncInputsFromState(skipFocused = true) {
-  const focused = document.activeElement;
-  const setVal = (id, val) => {
-    const node = el(id);
-    if (!node) return;
-    if (skipFocused && focused === node) return;
-    node.value = val;
-  };
-  setVal('mealFaceInput', formatPlainDec(state.mealFaceCents / 100, 2));
-  setVal('mealEmpInput', formatPlainDec(state.mealEmpCents / 100, 2));
-  setVal('workedDaysInput', String(state.workedDays));
-  setVal('ecoInput', formatPlainDec(state.ecoAnnualCents / 100, 2));
-  setVal('homeOfficeInput', formatPlainDec(state.homeOfficeMonthlyCents / 100, 2));
-  setVal('homeMonthsInput', String(state.homeOfficeMonths));
-  setVal('ftePctInput', String(state.ftePct));
-  setVal('pitPctInput', (state.pitBps / 100).toFixed(2).replace(/\.00$/, ''));
-  setVal('erRszInput', (state.erRszBps / 100).toFixed(2));
-}
-
-function updateLawBanner(t) {
-  const banner = el('lawExpiryBanner');
-  const txt = el('lawExpiryText');
-  if (!banner || !txt) return;
-  const expired = isLawReviewDue(new Date(), LAW_META);
-  banner.hidden = !expired;
-  if (expired) {
-    txt.textContent = fillTemplate(t.lawExpiredBanner, { date: LAW_META.reviewDue });
-  }
-}
-
-function buildShareSummary(res, t) {
-  const mealStr = formatEur(res.meal.erAnnualCents) + ' (' + res.config.workedDays + 'd)';
-  const ecoStr = formatEur(res.eco.annualCents);
-  const homeStr = formatEur(res.home.totalAnnualCents) + ' (' + res.config.homeOfficeMonths + 'm)';
-  return fillTemplate(t.shareSummaryTemplate, {
-    net: formatEur(res.totals.totalNetPerkCents),
-    monthly: formatEur(res.totals.monthlyNetPerkCents),
-    meal: mealStr,
-    eco: ecoStr,
-    home: homeStr,
-    gross: formatEur(res.totals.grossEquivAnnualCents),
-    erPerks: formatEur(res.totals.perkEmployerCostCents, 0),
-    erGross: formatEur(res.totals.grossEmployerCostCents, 0),
-    savedPct: res.totals.employerSavingsPct.toFixed(1)
-  });
-}
-
-function render() {
-  const code = currentLang();
-  const t = messages[code];
-  const res = calculatePerksPackage(state);
-  state = res.config;
-
-  updateLawBanner(t);
-  syncInputsFromState(true);
-
-  // Regime buttons & custom meal inputs
-  for (const btn of document.querySelectorAll('[data-regime]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.regime === state.mealRegime));
-  }
-  el('mealCustomRow').hidden = state.mealRegime !== 'custom';
-
-  const mealPill = el('mealPill');
-  if (res.meal.compliant) {
-    mealPill.className = 'pill pill-ok';
-    mealPill.textContent = fillTemplate(t.mealPillCompliant, {
-      er: formatPlainDec(res.meal.erPerDayCents / 100, 2),
-      emp: formatPlainDec(res.meal.empPerDayCents / 100, 2)
-    });
-  } else {
-    mealPill.className = 'pill pill-warn';
-    mealPill.textContent = t.mealPillNonCompliant;
-  }
-
-  el('mealDaySummary').textContent =
-    `${state.workedDays} × ${formatEur(res.meal.erPerDayCents)} = ${formatEur(res.meal.erAnnualCents)}`;
-
-  // Preset highlights
-  for (const btn of document.querySelectorAll('[data-days]')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.days) === state.workedDays));
-  }
-  for (const btn of document.querySelectorAll('[data-eco]')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.eco) === state.ecoAnnualCents));
-  }
-  for (const btn of document.querySelectorAll('[data-home]')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.home) === state.homeOfficeMonthlyCents));
-  }
-  for (const btn of document.querySelectorAll('[data-months]')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.months) === state.homeOfficeMonths));
-  }
-  for (const btn of document.querySelectorAll('[data-pit]')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.pit) === state.pitBps));
-  }
-
-  // Eco & Home hints
-  const ecoHint = el('ecoHint');
-  const ecoCapStr = formatPlainDec(res.eco.proRataCapCents / 100, 0);
-  ecoHint.classList.toggle('is-warn', !res.eco.compliant);
-  ecoHint.textContent = fillTemplate(res.eco.compliant ? t.ecoCapHint : t.ecoOverHint, {
-    cap: ecoCapStr,
-    fte: state.ftePct
-  });
-
-  const homeHint = el('homeHint');
-  homeHint.classList.toggle('is-warn', !res.home.compliant);
-  homeHint.textContent = res.home.compliant ? t.homeHintOk : t.homeHintOver;
-
-  el('homeAnnualPreview').textContent =
-    `${state.homeOfficeMonths} × ${formatEur(state.homeOfficeMonthlyCents)} = ${formatEur(res.home.officeAnnualCents)}`;
-
-  el('toggleInternet').setAttribute('aria-pressed', String(state.includeInternet));
-  el('togglePc').setAttribute('aria-pressed', String(state.includePrivatePc));
-
-  // Mobile strip + Hero
-  el('stripNetVal').textContent = formatEur(res.totals.totalNetPerkCents);
-  el('stripGrossVal').textContent = formatEur(res.totals.grossEquivAnnualCents);
-  el('heroNetValue').textContent = formatEur(res.totals.totalNetPerkCents);
-  el('heroSub').textContent = fillTemplate(t.heroSub, {
-    monthly: formatEur(res.totals.monthlyNetPerkCents),
-    face: formatEur(res.totals.totalPurchasingPowerCents)
-  });
-
-  const compBadge = el('complianceBadge');
-  compBadge.className = res.totals.allCompliant ? 'pill pill-ok' : 'pill pill-warn';
-  compBadge.textContent = res.totals.allCompliant ? t.statusCompliant : t.statusWarning;
-
-  // KPIs
-  el('kpiGrossVal').textContent = formatEur(res.totals.grossEquivAnnualCents);
-  el('kpiCostVal').textContent =
-    `${formatEur(res.totals.perkEmployerCostCents, 0)} vs ${formatEur(res.totals.grossEmployerCostCents, 0)}`;
-  el('kpiSavingsVal').textContent =
-    `${res.totals.employerSavingsPct.toFixed(1)}% · ${formatEur(res.totals.employerSavingsCents, 0)}`;
-
-  // Proportional bar comparison for €1 of employer cost
-  const grossCost = res.totals.grossEmployerCostCents;
-  if (grossCost > 0) {
-    const netShare = (res.totals.totalNetPerkCents / grossCost) * 100;
-    const empTaxShare = ((res.totals.empRszOnGrossCents + res.totals.empPitOnGrossCents) / grossCost) * 100;
-    const erRszShare = Math.max(0, 100 - netShare - empTaxShare);
-    el('barPerkNet').style.width = '100%';
-    el('barPerkPct').textContent = '100%';
-    el('barGrossNet').style.width = netShare.toFixed(1) + '%';
-    el('barGrossEmpTax').style.width = empTaxShare.toFixed(1) + '%';
-    el('barGrossErRsz').style.width = erRszShare.toFixed(1) + '%';
-    el('barGrossNetPct').textContent = netShare.toFixed(1) + '%';
-  } else {
-    el('barPerkNet').style.width = '0%';
-    el('barPerkPct').textContent = '0%';
-    el('barGrossNet').style.width = '0%';
-    el('barGrossEmpTax').style.width = '0%';
-    el('barGrossErRsz').style.width = '0%';
-    el('barGrossNetPct').textContent = '0%';
-  }
-
-  // Breakdown table
-  el('bdMealTitle').textContent = fillTemplate(t.rowMeal, {
-    days: state.workedDays,
-    er: formatPlainDec(res.meal.erPerDayCents / 100, 2)
-  });
-  el('bdMealSub').textContent = fillTemplate(t.rowMealSub, {
-    face: formatEur(res.meal.faceAnnualCents),
-    emp: formatEur(res.meal.empAnnualCents)
-  });
-  el('bdMealNet').textContent = formatEur(res.meal.erAnnualCents);
-  el('bdMealEr').textContent = formatEur(res.meal.erAnnualCents);
-
-  el('bdEcoTitle').textContent = fillTemplate(t.rowEco, { fte: state.ftePct });
-  el('bdEcoNet').textContent = formatEur(res.eco.annualCents);
-  el('bdEcoEr').textContent = formatEur(res.eco.annualCents);
-
-  el('bdHomeTitle').textContent = fillTemplate(t.rowHome, {
-    months: state.homeOfficeMonths,
-    rate: formatPlainDec(res.home.monthlyCents / 100, 2)
-  });
-  const extrasTotal = res.home.internetAnnualCents + res.home.pcAnnualCents;
-  const extrasNode = el('bdHomeExtras');
-  if (extrasTotal > 0) {
-    extrasNode.hidden = false;
-    extrasNode.textContent = fillTemplate(t.rowHomeExtras, { months: state.homeOfficeMonths }) +
-      ': +' + formatEur(extrasTotal);
-  } else {
-    extrasNode.hidden = true;
-  }
-  el('bdHomeNet').textContent = formatEur(res.home.totalAnnualCents);
-  el('bdHomeEr').textContent = formatEur(res.home.totalAnnualCents);
-
-  el('bdTotalNet').textContent = formatEur(res.totals.totalNetPerkCents);
-  el('bdTotalEr').textContent = formatEur(res.totals.perkEmployerCostCents);
-
-  el('bdGrossDetail').textContent = fillTemplate(t.rowGrossDetail, {
-    rsz: formatEur(res.totals.empRszOnGrossCents),
-    pit: formatEur(res.totals.empPitOnGrossCents)
-  });
-  el('bdGrossNet').textContent = formatEur(res.totals.totalNetPerkCents);
-  el('bdGrossSal').textContent = formatEur(res.totals.grossEquivAnnualCents);
-
-  el('bdGrossErTitle').textContent = fillTemplate(t.rowGrossEmployer, {
-    erPct: (state.erRszBps / 100).toFixed(2).replace(/\.?0+$/, '')
-  });
-  el('bdGrossFinalNet').textContent = formatEur(res.totals.totalNetPerkCents);
-  el('bdGrossErCost').textContent = formatEur(res.totals.grossEmployerCostCents);
-}
-
-function translate() {
-  const code = currentLang();
-  const t = messages[code];
-  document.documentElement.lang = code;
-  document.documentElement.dir = 'ltr';
-  document.title = t.appTitle;
-  el('appTitle').textContent = t.appTitle;
-  language.options[0].textContent = t.auto;
-  language.value = choice || 'auto';
-  for (const id of ['language', 'help', 'close']) {
-    const node = el(id);
-    if (node) node.setAttribute('aria-label', t[id]);
-  }
-  for (const node of document.querySelectorAll('[data-text]')) {
-    const key = node.dataset.text;
-    if (Object.hasOwn(t, key)) node.textContent = t[key];
-  }
-  const moreApps = el('moreApps');
-  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
-  const fb = el('feedback');
-  if (fb) {
-    const ver = typeof RELEASE === 'string' ? RELEASE : '';
-    const params = new URLSearchParams({ app: 'be-ecocheque-meal', v: ver, lang: code });
-    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
-  }
-  render();
-}
-
-function updateState(patch) {
-  state = normalizeConfig({ ...state, ...patch });
-  saveState();
-  render();
-}
-
-// Language switching
-language.onchange = () => {
-  choice = matchLanguage(language.value);
-  try {
-    if (choice) localStorage.setItem(storageKey, choice);
-    else localStorage.removeItem(storageKey);
-  } catch {}
-  if (location.protocol !== 'file:') {
-    const url = new URL(location.href);
-    url.searchParams.delete('lang');
-    history.replaceState(null, '', url);
-  }
-  translate();
-};
-
-window.addEventListener('languagechange', () => { if (!choice) translate(); });
-el('help').onclick = () => dialog.showModal();
-
-// Meal regime buttons
-for (const btn of document.querySelectorAll('[data-regime]')) {
-  btn.onclick = () => {
-    const reg = btn.dataset.regime;
-    if (reg === 'cao8') updateState({ mealRegime: 'cao8', mealFaceCents: 800, mealEmpCents: 109 });
-    else if (reg === 'cao10') updateState({ mealRegime: 'cao10', mealFaceCents: 1000, mealEmpCents: 109 });
-    else updateState({ mealRegime: 'custom' });
-  };
-}
-
-// Custom meal decimal inputs
-el('mealFaceInput').oninput = e => {
-  const n = parseLocaleDecimal(e.target.value);
-  if (Number.isFinite(n) && n >= 0) {
-    updateState({ mealRegime: 'custom', mealFaceCents: Math.round(n * 100) });
-  }
-};
-el('mealFaceInput').onblur = () => syncInputsFromState(false);
-
-el('mealEmpInput').oninput = e => {
-  const n = parseLocaleDecimal(e.target.value);
-  if (Number.isFinite(n) && n >= 0) {
-    updateState({ mealRegime: 'custom', mealEmpCents: Math.round(n * 100) });
-  }
-};
-el('mealEmpInput').onblur = () => syncInputsFromState(false);
-
-// Worked days
-el('workedDaysInput').oninput = e => {
-  const n = Number(e.target.value);
-  if (Number.isFinite(n) && n >= 0) updateState({ workedDays: n });
-};
-el('workedDaysInput').onblur = () => syncInputsFromState(false);
-for (const btn of document.querySelectorAll('[data-days]')) {
-  btn.onclick = () => updateState({ workedDays: Number(btn.dataset.days) });
-}
-
-// Ecocheques
-el('ecoInput').oninput = e => {
-  const n = parseLocaleDecimal(e.target.value);
-  if (Number.isFinite(n) && n >= 0) updateState({ ecoAnnualCents: Math.round(n * 100) });
-};
-el('ecoInput').onblur = () => syncInputsFromState(false);
-for (const btn of document.querySelectorAll('[data-eco]')) {
-  btn.onclick = () => updateState({ ecoAnnualCents: Number(btn.dataset.eco) });
-}
-
-// Home-office
-el('homeOfficeInput').oninput = e => {
-  const n = parseLocaleDecimal(e.target.value);
-  if (Number.isFinite(n) && n >= 0) updateState({ homeOfficeMonthlyCents: Math.round(n * 100) });
-};
-el('homeOfficeInput').onblur = () => syncInputsFromState(false);
-for (const btn of document.querySelectorAll('[data-home]')) {
-  btn.onclick = () => updateState({ homeOfficeMonthlyCents: Number(btn.dataset.home) });
-}
-
-el('homeMonthsInput').oninput = e => {
-  const n = Number(e.target.value);
-  if (Number.isFinite(n) && n >= 0) updateState({ homeOfficeMonths: n });
-};
-el('homeMonthsInput').onblur = () => syncInputsFromState(false);
-for (const btn of document.querySelectorAll('[data-months]')) {
-  btn.onclick = () => updateState({ homeOfficeMonths: Number(btn.dataset.months) });
-}
-
-// PIT brackets & advanced controls
-for (const btn of document.querySelectorAll('[data-pit]')) {
-  btn.onclick = () => updateState({ pitBps: Number(btn.dataset.pit) });
-}
-
-el('toggleInternet').onclick = () => updateState({ includeInternet: !state.includeInternet });
-el('togglePc').onclick = () => updateState({ includePrivatePc: !state.includePrivatePc });
-
-el('ftePctInput').oninput = e => {
-  const n = Number(e.target.value);
-  if (Number.isFinite(n) && n >= 10) updateState({ ftePct: n });
-};
-el('ftePctInput').onblur = () => syncInputsFromState(false);
-
-el('pitPctInput').oninput = e => {
-  const n = parseLocaleDecimal(e.target.value);
-  if (Number.isFinite(n) && n >= 0) updateState({ pitBps: Math.round(n * 100) });
-};
-el('pitPctInput').onblur = () => syncInputsFromState(false);
-
-el('erRszInput').oninput = e => {
-  const n = parseLocaleDecimal(e.target.value);
-  if (Number.isFinite(n) && n >= 0) updateState({ erRszBps: Math.round(n * 100) });
-};
-el('erRszInput').onblur = () => syncInputsFromState(false);
-
-// Date.UTC weekday counter helper
 (() => {
-  const y = new Date().getUTCFullYear();
-  el('workdayStart').value = y + '-01-01';
-  el('workdayEnd').value = y + '-12-31';
-})();
+  const calc = globalThis.beEcochequeMealCalc;
+  const shell = globalThis.calcKitShell;
+  const desc = globalThis.CalculatorDescriptor;
+  if (!calc || !shell || !desc) return;
 
-el('applyWorkdaysBtn').onclick = () => {
-  const days = countWorkdaysUtc(el('workdayStart').value, el('workdayEnd').value);
-  const clamped = clampInt(days, 0, 265, state.workedDays);
-  lastUndoSnapshot = { ...state };
-  updateState({ workedDays: clamped });
-  const t = messages[currentLang()];
-  showToast(fillTemplate(t.workdaysApplied, { days: clamped }), { canUndo: true, durationMs: 3200 });
-};
+  const { STORAGE_KEYS, PRESETS } = calc;
+  const FIELD_IDS = (desc.inputs || []).map(f => f.id);
+  const DEFAULT_STATE = Object.freeze(
+    Object.fromEntries((desc.inputs || []).map(f => [f.id, String(f.default)]))
+  );
+  const SUPPORTED_LANGS = ['nl', 'fr', 'en', 'zh-TW'];
 
-// Copy text helper
-async function copyText(text) {
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {}
+  function createDefaultState() {
+    return { ...DEFAULT_STATE };
   }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  } catch {
-    return false;
+
+  const stateSchema = {
+    isValidV2: raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      for (const k of FIELD_IDS) {
+        if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+        if (typeof raw[k] !== 'string') return false;
+      }
+      return calc.compute(raw).ok === true;
+    },
+    runtimeToV2: rt => Object.fromEntries(FIELD_IDS.map(k => [k, String(rt[k] ?? '')])),
+    v2ToRuntime: v2 => Object.fromEntries(FIELD_IDS.map(k => [k, String(v2[k] ?? '')]))
+  };
+
+  const storage = shell.createStorageAdapter(STORAGE_KEYS, stateSchema);
+  let currentLang = 'nl';
+  let runtime = createDefaultState();
+  let drafts = {};
+  let undoSnapshot = null;
+  let undoTimer = null;
+  let lastResult = null;
+
+  function getDict() {
+    const m = typeof messages !== 'undefined' ? messages : {};
+    return m[currentLang] || m.nl || m.en || {};
   }
-}
 
-// Share button on main results card (R053)
-el('share').onclick = async () => {
-  const t = messages[currentLang()];
-  const res = calculatePerksPackage(state);
-  const summary = buildShareSummary(res, t);
-  const hash = encodeShareHash(state);
-  const shareUrl = /^https?:$/.test(location.protocol)
-    ? location.origin + location.pathname + hash
-    : '';
-  const payload = shareUrl ? summary + '\n' + shareUrl : summary;
+  function formatEur(cents) {
+    const n = Number(cents);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const frac = String(abs % 100).padStart(2, '0');
+    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-€' : '€') + grouped + '.' + frac;
+  }
 
-  if (typeof navigator.share === 'function') {
-    try {
-      await navigator.share(shareUrl ? { title: document.title, text: summary, url: shareUrl } : { title: document.title, text: summary });
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
+  function setLang(lang, persist = true) {
+    currentLang = SUPPORTED_LANGS.includes(lang) ? lang : 'nl';
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = 'ltr';
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = currentLang;
+    if (persist) storage.safeSet(STORAGE_KEYS.lang, currentLang);
+    const d = getDict();
+    if (d.title) document.title = d.title;
+    document.querySelectorAll('[data-text]').forEach(el => {
+      const k = el.dataset.text;
+      if (k && d[k]) el.textContent = d[k];
+    });
+    document.querySelectorAll('[data-title]').forEach(el => {
+      const k = el.dataset.title;
+      if (k && d[k]) el.title = d[k];
+    });
+    render();
+  }
+
+  function armUndo(prevRuntime, prevDrafts) {
+    undoSnapshot = { runtime: { ...prevRuntime }, drafts: { ...prevDrafts } };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoSnapshot = null; renderAlerts(); }, 8000);
+  }
+
+  function syncInputsToDom() {
+    const st = storage.getState();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = Object.prototype.hasOwnProperty.call(drafts, id) ? drafts[id] : runtime[id];
+      if (el.value !== String(val)) el.value = String(val);
+      el.setAttribute('aria-invalid', Object.prototype.hasOwnProperty.call(drafts, id) ? 'true' : 'false');
+    });
+
+    const toggle = document.getElementById('saveToggle');
+    if (toggle) toggle.checked = st.storageOptIn;
+    const hasSavedControls = st.storageOptIn || st.storageCorruptError || st.conflictPending || st.clearFailedError;
+    const clearBtn = document.getElementById('clearSavedBtn');
+    const confirmBtn = document.getElementById('confirmClearBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    if (clearBtn) clearBtn.hidden = !hasSavedControls || st.pendingClearConfirm;
+    if (confirmBtn) confirmBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+    if (cancelBtn) cancelBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+  }
+
+  function renderAlerts() {
+    const host = document.getElementById('alertHost');
+    if (!host) return;
+    host.textContent = '';
+    const d = getDict();
+    const st = storage.getState();
+
+    if (undoSnapshot) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.undoNotice;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.textContent = d.undoBtn;
+      btn.onclick = () => {
+        if (!undoSnapshot) return;
+        runtime = { ...undoSnapshot.runtime };
+        drafts = { ...undoSnapshot.drafts };
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        if (storage.getState().storageOptIn && Object.keys(drafts).length === 0) {
+          storage.writeStateV2(runtime, false);
+        }
+        render();
+      };
+      box.append(p, btn);
+      host.appendChild(box);
+    }
+
+    if (st.clearFailedError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.clearFailedNotice;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-sm btn-danger';
+      retryBtn.textContent = d.retryClear;
+      retryBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+      box.append(p, retryBtn);
+      host.appendChild(box);
+    }
+
+    if (st.storageCorruptError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.corruptNotice;
+      if (!st.pendingRecoverConfirm) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-sm';
+        startBtn.textContent = d.recoverDefaults;
+        startBtn.onclick = () => { storage.setPendingRecoverConfirm(true); renderAlerts(); };
+        box.append(p, startBtn);
+      } else {
+        const clearOnlyBtn = document.createElement('button');
+        clearOnlyBtn.type = 'button';
+        clearOnlyBtn.className = 'btn-sm btn-danger';
+        clearOnlyBtn.textContent = d.clearCorruptOnly;
+        clearOnlyBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+        const clearResetBtn = document.createElement('button');
+        clearResetBtn.type = 'button';
+        clearResetBtn.className = 'btn-sm btn-danger';
+        clearResetBtn.textContent = d.resetInputsToo;
+        clearResetBtn.onclick = () => {
+          armUndo(runtime, drafts);
+          if (storage.clearAllAppStorage()) {
+            runtime = createDefaultState();
+            drafts = {};
+          }
+          render();
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sm';
+        cancelBtn.textContent = d.cancelBtn;
+        cancelBtn.onclick = () => { storage.setPendingRecoverConfirm(false); renderAlerts(); };
+        box.append(p, clearOnlyBtn, clearResetBtn, cancelBtn);
+      }
+      host.appendChild(box);
+    }
+
+    if (st.conflictPending) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.conflictNotice;
+      const reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'btn-sm';
+      reloadBtn.textContent = d.reloadLatest;
+      reloadBtn.onclick = () => {
+        const loaded = storage.reloadLatestFromStorage();
+        if (loaded.ok) { runtime = loaded.runtime; drafts = {}; }
+        render();
+      };
+      const overwriteBtn = document.createElement('button');
+      overwriteBtn.type = 'button';
+      overwriteBtn.className = 'btn-sm';
+      overwriteBtn.textContent = d.overwriteSaved;
+      overwriteBtn.onclick = () => {
+        storage.clearConflict();
+        storage.writeStateV2(runtime, true, true);
+        render();
+      };
+      box.append(p, reloadBtn, overwriteBtn);
+      host.appendChild(box);
     }
   }
-  const ok = await copyText(payload);
-  showToast(ok ? t.shareCopied : t.shareFailed);
-};
 
-el('copySummary').onclick = async () => {
-  const t = messages[currentLang()];
-  const res = calculatePerksPackage(state);
-  const ok = await copyText(buildShareSummary(res, t));
-  showToast(ok ? t.copied : t.copyFallback);
-};
+  function render() {
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    if (mBox) mBox.hidden = true;
+    if (mArea) mArea.value = '';
 
-el('printBtn').onclick = () => {
-  if (typeof window.print === 'function') window.print();
-};
+    syncInputsToDom();
+    renderAlerts();
 
-el('resetBtn').onclick = () => {
-  lastUndoSnapshot = { ...state };
-  state = normalizeConfig(DEFAULT_CONFIG);
-  saveState();
-  syncInputsFromState(false);
-  render();
-  const t = messages[currentLang()];
-  showToast(t.resetDone, { canUndo: true, durationMs: 3600 });
-};
+    const d = getDict();
+    const res = calc.evaluateRuntimeWithDrafts(runtime, drafts);
+    lastResult = res;
 
-undoBtn.onclick = () => {
-  if (!lastUndoSnapshot) return;
-  state = normalizeConfig(lastUndoSnapshot);
-  lastUndoSnapshot = null;
-  saveState();
-  syncInputsFromState(false);
-  render();
-  toast.classList.remove('show', 'has-action');
-  undoBtn.hidden = true;
-  if (typeof toast.hidePopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    const statusEl = document.getElementById('statusBanner');
+    const actionBtns = ['copyBtn', 'csvBtn', 'printBtn'].map(id => document.getElementById(id));
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const OUTPUT_IDS = [
+      'msNetVal', 'msPowerVal', 'msGrossVal',
+      'kpiNetVal', 'kpiPowerVal', 'kpiGrossVal', 'kpiSavedVal',
+      'rowNominalDayVal', 'rowMealCapVal', 'rowMealComplianceVal',
+      'rowAnnualNominalVal', 'rowAnnualEmployerVal', 'rowAnnualEmployeeVal',
+      'rowEcoCapVal', 'rowEcoComplianceVal', 'rowMonthlyNetVal',
+      'rowGrossEquivVal', 'rowGrossErCostVal', 'rowEmployerSavingsVal'
+    ];
+
+    if (!res.ok) {
+      if (res.errorField) {
+        const badEl = document.getElementById(res.errorField);
+        if (badEl) badEl.setAttribute('aria-invalid', 'true');
+      }
+      if (statusEl) {
+        statusEl.className = 'status-banner status-danger';
+        statusEl.textContent = d.errInvalidInput + (res.errorField ? ' (' + res.errorField + ')' : '');
+      }
+      OUTPUT_IDS.forEach(id => setText(id, '—'));
+      actionBtns.forEach(b => { if (b) b.disabled = true; });
+      return;
+    }
+    actionBtns.forEach(b => { if (b) b.disabled = false; });
+
+    const savedPctStr = (Number(res.employerSavingsBps || 0) / 100).toFixed(1) + '%';
+
+    setText('msNetVal', formatEur(res.totalEmployerPerksCents));
+    setText('msPowerVal', formatEur(res.totalPurchasingPowerCents));
+    setText('msGrossVal', formatEur(res.grossEquivAnnualCents));
+
+    setText('kpiNetVal', formatEur(res.totalEmployerPerksCents));
+    setText('kpiPowerVal', formatEur(res.totalPurchasingPowerCents));
+    setText('kpiGrossVal', formatEur(res.grossEquivAnnualCents));
+    setText('kpiSavedVal', `${formatEur(res.employerSavingsCents)} (${savedPctStr})`);
+
+    setText('rowNominalDayVal', formatEur(res.nominalPerDayCents));
+    setText('rowMealCapVal', `${formatEur(res.mealCapNominalCents)} (er ≤ ${formatEur(res.mealCapEmployerCents)})`);
+    setText('rowMealComplianceVal', res.mealCompliant ? d.valCompliant : d.valNonCompliant);
+    setText('rowAnnualNominalVal', formatEur(res.annualNominalMealCents));
+    setText('rowAnnualEmployerVal', formatEur(res.annualEmployerMealCents));
+    setText('rowAnnualEmployeeVal', formatEur(res.annualEmployeeMealCents));
+    setText('rowEcoCapVal', formatEur(res.ecoProratedCapCents));
+    setText('rowEcoComplianceVal', res.ecoCompliant ? d.valCompliant : d.valNonCompliant);
+    setText('rowMonthlyNetVal', formatEur(res.monthlyEmployerPerksCents));
+    setText('rowGrossEquivVal', formatEur(res.grossEquivAnnualCents));
+    setText('rowGrossErCostVal', formatEur(res.grossEmployerCostCents));
+    setText('rowEmployerSavingsVal', `${formatEur(res.employerSavingsCents)} (${savedPctStr})`);
+
+    let bannerCls = 'status-ok';
+    let bannerMsg = d.stAllCompliant;
+    if (res.totalPurchasingPowerCents === 0) {
+      bannerCls = 'status-info';
+      bannerMsg = d.stZero;
+    } else if (!res.mealCompliant && !res.ecoCompliant) {
+      bannerCls = 'status-danger';
+      bannerMsg = d.stBothNonCompliant;
+    } else if (!res.mealCompliant) {
+      bannerCls = 'status-warn';
+      bannerMsg = d.stMealNonCompliant;
+    } else if (!res.ecoCompliant) {
+      bannerCls = 'status-warn';
+      bannerMsg = d.stEcoNonCompliant;
+    }
+    if (statusEl) {
+      statusEl.className = 'status-banner ' + bannerCls;
+      statusEl.textContent = bannerMsg;
+    }
   }
-};
 
-translate();
+  function showToast(text) {
+    const el = document.getElementById('toastStatus');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
 
-;(() => {
-  const b = typeof document !== 'undefined' && document.getElementById('helpShareApp');
-  if (!b || b.dataset.boundShareApp) return;
-  b.dataset.boundShareApp = '1';
-  b.addEventListener('click', async () => {
-    const u = (location.protocol === 'http:' || location.protocol === 'https:') ? (location.origin + location.pathname) : location.href;
-    const title = document.title || '';
-    try {
-      if (navigator.share) { await navigator.share({ title, url: u }); return; }
-    } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(u); } catch { window.prompt('URL', u); }
-  });
+  function onFieldInput(id, raw) {
+    const trimmed = String(raw).trim();
+    const candidate = { ...runtime, ...drafts, [id]: trimmed };
+    if (id === 'mealRegime') {
+      if (trimmed === 'cao10' && candidate.employerSharePerDayEur === '6.91') {
+        candidate.employerSharePerDayEur = '8.91';
+      } else if (trimmed === 'cao8' && candidate.employerSharePerDayEur === '8.91') {
+        candidate.employerSharePerDayEur = '6.91';
+      }
+    }
+    const check = calc.compute(candidate);
+    if (check.ok) {
+      drafts = {};
+      runtime = candidate;
+      storage.setDirty(true);
+      if (storage.getState().storageOptIn) {
+        storage.writeStateV2(runtime, false);
+      }
+    } else {
+      drafts = { ...drafts, [id]: raw };
+    }
+    render();
+  }
+
+  function buildSummaryText() {
+    if (!lastResult || !lastResult.ok) return '';
+    const r = lastResult;
+    const d = getDict();
+    const regimeLabel = runtime.mealRegime === 'cao8' ? d.optCao8 : d.optCao10;
+    const savedPctStr = (Number(r.employerSavingsBps || 0) / 100).toFixed(1) + '%';
+    return [
+      d.title,
+      `${d.lblMealRegime}: ${regimeLabel} | ${d.rowNominalDay}: ${formatEur(r.nominalPerDayCents)} × ${runtime.workedDays}d`,
+      `${d.rowAnnualEmployer}: ${formatEur(r.annualEmployerMealCents)} | ${d.lblEco}: ${formatEur(Number(runtime.annualEcochequesEur) * 100)} (${runtime.ftePct}% FTE, ${runtime.workedMonths}m)`,
+      `${d.kpiNet}: ${formatEur(r.totalEmployerPerksCents)} | ${d.kpiGross}: ${formatEur(r.grossEquivAnnualCents)} | ${d.kpiSaved}: ${formatEur(r.employerSavingsCents)} (${savedPctStr})`
+    ].join('\n');
+  }
+
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    const r = lastResult;
+    const d = getDict();
+    const colItem = currentLang === 'zh-TW' ? '項目' : (currentLang === 'nl' ? 'Post' : (currentLang === 'fr' ? 'Poste' : 'Metric'));
+    const colVal = currentLang === 'zh-TW' ? '數值' : (currentLang === 'nl' ? 'Waarde' : (currentLang === 'fr' ? 'Valeur' : 'Value'));
+    const rows = [
+      [colItem, colVal],
+      ['Rule Set', calc.LAW_META.ruleSetId],
+      [d.lblMealRegime, runtime.mealRegime === 'cao8' ? d.optCao8 : d.optCao10],
+      [d.lblEmployerShare, runtime.employerSharePerDayEur],
+      [d.lblEmployeeShare, runtime.employeeSharePerDayEur],
+      [d.lblWorkedDays, runtime.workedDays],
+      [d.lblEco, runtime.annualEcochequesEur],
+      [d.lblFte, runtime.ftePct + '%'],
+      [d.lblMonths, runtime.workedMonths],
+      [d.rowNominalDay, formatEur(r.nominalPerDayCents)],
+      [d.rowMealCompliance, r.mealCompliant ? d.valCompliant : d.valNonCompliant],
+      [d.rowAnnualNominal, formatEur(r.annualNominalMealCents)],
+      [d.rowAnnualEmployer, formatEur(r.annualEmployerMealCents)],
+      [d.rowAnnualEmployee, formatEur(r.annualEmployeeMealCents)],
+      [d.rowEcoCap, formatEur(r.ecoProratedCapCents)],
+      [d.rowEcoCompliance, r.ecoCompliant ? d.valCompliant : d.valNonCompliant],
+      [d.kpiNet, formatEur(r.totalEmployerPerksCents)],
+      [d.kpiPower, formatEur(r.totalPurchasingPowerCents)],
+      [d.rowMonthlyNet, formatEur(r.monthlyEmployerPerksCents)],
+      [d.rowGrossEquiv, formatEur(r.grossEquivAnnualCents)],
+      [d.rowGrossErCost, formatEur(r.grossEmployerCostCents)],
+      [d.rowEmployerSavings, formatEur(r.employerSavingsCents)]
+    ];
+    shell.exportCsvFile('be-ecocheque-meal-2026.csv', rows);
+    showToast(d.csvDone);
+  }
+
+  function boot() {
+    const relEl = document.getElementById('activeVersion');
+    if (relEl && typeof RELEASE === 'string') relEl.textContent = RELEASE;
+
+    const savedLang = storage.safeGet(STORAGE_KEYS.lang);
+    const initialLang = (savedLang.ok && SUPPORTED_LANGS.includes(savedLang.value))
+      ? savedLang.value
+      : 'nl';
+
+    const booted = storage.bootFromStorage();
+    if (booted.restored && booted.runtime) runtime = booted.runtime;
+
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', e => onFieldInput(id, e.target.value));
+        el.addEventListener('change', e => onFieldInput(id, e.target.value));
+      }
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        armUndo(runtime, drafts);
+        runtime = { ...createDefaultState(), ...PRESETS[key] };
+        drafts = {};
+        if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+        render();
+      });
+    });
+
+    document.getElementById('resetBtn')?.addEventListener('click', () => {
+      armUndo(runtime, drafts);
+      runtime = createDefaultState();
+      drafts = {};
+      if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+      render();
+    });
+
+    document.getElementById('langSelect')?.addEventListener('change', e => setLang(e.target.value, true));
+
+    document.getElementById('saveToggle')?.addEventListener('change', e => {
+      if (e.target.checked) {
+        if (storage.getState().storageCorruptError) { e.target.checked = false; render(); return; }
+        storage.setPendingClearConfirm(false);
+        storage.writeStateV2(runtime, true);
+      } else {
+        e.target.checked = true;
+        storage.setPendingClearConfirm(true);
+      }
+      render();
+    });
+
+    document.getElementById('clearSavedBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(true);
+      render();
+    });
+    document.getElementById('confirmClearBtn')?.addEventListener('click', () => {
+      storage.clearAllAppStorage();
+      render();
+    });
+    document.getElementById('cancelClearBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(false);
+      render();
+    });
+
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    document.getElementById('closeManualCopyBtn')?.addEventListener('click', () => {
+      if (mBox) mBox.hidden = true;
+      if (mArea) mArea.value = '';
+    });
+
+    document.getElementById('copyBtn')?.addEventListener('click', async () => {
+      const text = buildSummaryText();
+      if (!text) return;
+      const ok = await shell.copyTextWithFallback(text, mBox, mArea);
+      showToast(ok ? getDict().copied : getDict().copyFailed);
+    });
+
+    document.getElementById('csvBtn')?.addEventListener('click', exportCsv);
+
+    document.getElementById('shareBtn')?.addEventListener('click', async () => {
+      const url = shell.getCleanShareUrl('be-ecocheque-meal', location);
+      const ok = await shell.copyTextWithFallback(url, mBox, mArea);
+      showToast(ok ? getDict().shared : getDict().copyFailed);
+    });
+
+    document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+    const dialog = document.getElementById('aboutDialog');
+    document.getElementById('aboutBtn')?.addEventListener('click', () => dialog?.showModal?.());
+    document.getElementById('closeAboutBtn')?.addEventListener('click', () => dialog?.close?.());
+
+    window.addEventListener('storage', e => {
+      if (storage.handleCrossTabStorageEvent(e)) render();
+    });
+
+    globalThis.webAppCanReload = () => {
+      const st = storage.getState();
+      return !st.dirtyUnsaved && !st.conflictPending && Object.keys(drafts).length === 0;
+    };
+    setLang(initialLang, false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

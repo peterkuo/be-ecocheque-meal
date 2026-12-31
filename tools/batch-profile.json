@@ -1,0 +1,84 @@
+{
+  "version": "1.1.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "BE-EUR-AMOUNT: Strict non-negative EUR parser (0.00..1000.00, 2 decimal places / cents, ungrouped, unsigned)",
+      "regional": true
+    },
+    "mealRegimeField": {
+      "kind": "field",
+      "basis": "Belgian meal voucher statutory regime enum (cao10 = 2026 €10/€8.91 default; cao8 = 2025 €8/€6.91 legacy)",
+      "regional": true
+    },
+    "employerShareField": {
+      "kind": "field",
+      "basis": "Employer meal voucher share per worked day in EUR (0.00..50.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "employeeShareField": {
+      "kind": "field",
+      "basis": "Employee meal voucher share per worked day in EUR (0.00..50.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "workedDaysField": {
+      "kind": "field",
+      "basis": "Effectively worked days integer (0..366)",
+      "regional": true
+    },
+    "annualEcochequesField": {
+      "kind": "field",
+      "basis": "Annual ecocheque allocation in EUR (0.00..1000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "ftePctField": {
+      "kind": "field",
+      "basis": "Work schedule FTE percentage integer (10..100)",
+      "regional": true
+    },
+    "workedMonthsField": {
+      "kind": "field",
+      "basis": "Worked months in reference period integer (1..12)",
+      "regional": true
+    },
+    "marginalTaxBpsField": {
+      "kind": "field",
+      "basis": "Employee marginal PIT + municipal surcharge enum (4280 / 4815 / 5350 bps)",
+      "regional": true
+    },
+    "mealEmployerCap2026Cliff": {
+      "kind": "boundary",
+      "basis": "2026 RSZ meal voucher employer cap €8.91/day: <= €8.91 compliant, €8.92 non-compliant",
+      "regional": true
+    },
+    "mealEmployeeMinCliff": {
+      "kind": "boundary",
+      "basis": "RSZ statutory minimum €1.09/day employee share (with €8.91 employer: €1.08 < €1.09 fails min; €1.09 = €10.00 passes; €1.10 pushes nominal to €10.01 > €10.00 cap)",
+      "regional": true
+    },
+    "ecoCap250Cliff": {
+      "kind": "boundary",
+      "basis": "CAO nr. 98 full-time ecocheque annual ceiling €250.00: <= €250.00 compliant, €250.01 non-compliant",
+      "regional": true
+    }
+  }
+}

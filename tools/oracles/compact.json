@@ -1,0 +1,172 @@
+{
+  "appId": "be-ecocheque-meal",
+  "defaultEvaluationDate": "2026-06-01",
+  "defaults": {
+    "mealRegime": "cao10",
+    "employerSharePerDayEur": "8.91",
+    "employeeSharePerDayEur": "1.09",
+    "workedDays": "220",
+    "annualEcochequesEur": "250.00",
+    "ftePct": "100",
+    "workedMonths": "12",
+    "marginalTaxBps": "4815"
+  },
+  "r230Probes": {
+    "amount": {
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": false,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "grouped": [
+        "1,000.00",
+        null
+      ],
+      "min": "0",
+      "max": "100000",
+      "extra": [
+        ["0", 0],
+        ["8.91", 891],
+        ["1.09", 109],
+        ["250.00", 25000],
+        ["-1.00", null],
+        ["8.915", null]
+      ],
+      "basis": "BE-EUR-AMOUNT: Strict non-negative EUR parser (0.00..1000.00, 2 decimal places / cents, ungrouped, unsigned)"
+    },
+    "fields": {
+      "mealRegimeField": {
+        "field": "mealRegime",
+        "outputId": "mealCapEmployerCents",
+        "evaluationDate": "2026-06-01",
+        "valid": ["cao8", 691],
+        "cases": [["", null], ["cao12", null], ["2026", null]],
+        "basis": "Belgian meal voucher statutory regime enum (cao10 = 2026 €10/€8.91 default; cao8 = 2025 €8/€6.91 legacy)"
+      },
+      "employerShareField": {
+        "field": "employerSharePerDayEur",
+        "outputId": "annualEmployerMealCents",
+        "evaluationDate": "2026-06-01",
+        "valid": ["6.91", 152020],
+        "cases": [["", null], ["-0.01", null], ["50.01", null], ["1,000.00", null], ["8.915", null]],
+        "basis": "Employer meal voucher share per worked day in EUR (0.00..50.00, ungrouped, <=2dp)"
+      },
+      "employeeShareField": {
+        "field": "employeeSharePerDayEur",
+        "outputId": "annualEmployeeMealCents",
+        "evaluationDate": "2026-06-01",
+        "valid": ["2.00", 44000],
+        "cases": [["", null], ["-1.00", null], ["50.01", null], ["1.095", null]],
+        "basis": "Employee meal voucher share per worked day in EUR (0.00..50.00, ungrouped, <=2dp)"
+      },
+      "workedDaysField": {
+        "field": "workedDays",
+        "outputId": "annualNominalMealCents",
+        "evaluationDate": "2026-06-01",
+        "valid": ["20", 20000],
+        "cases": [["", null], ["-1", null], ["367", null], ["220.5", null]],
+        "basis": "Effectively worked days integer (0..366)"
+      },
+      "annualEcochequesField": {
+        "field": "annualEcochequesEur",
+        "outputId": "ecoCompliant",
+        "evaluationDate": "2026-06-01",
+        "valid": ["300.00", false],
+        "cases": [["", null], ["-1.00", null], ["1000.01", null], ["1,000.00", null], ["250.001", null]],
+        "basis": "Annual ecocheque allocation in EUR (0.00..1000.00, ungrouped, <=2dp)"
+      },
+      "ftePctField": {
+        "field": "ftePct",
+        "outputId": "ecoProratedCapCents",
+        "evaluationDate": "2026-06-01",
+        "valid": ["80", 20000],
+        "cases": [["", null], ["9", null], ["101", null], ["80.5", null]],
+        "basis": "Work schedule FTE percentage integer (10..100)"
+      },
+      "workedMonthsField": {
+        "field": "workedMonths",
+        "outputId": "ecoProratedCapCents",
+        "evaluationDate": "2026-06-01",
+        "valid": ["6", 12500],
+        "cases": [["", null], ["0", null], ["13", null], ["6.5", null]],
+        "basis": "Worked months in reference period integer (1..12)"
+      },
+      "marginalTaxBpsField": {
+        "field": "marginalTaxBps",
+        "outputId": "grossEquivAnnualCents",
+        "evaluationDate": "2026-06-01",
+        "valid": ["4280", 444494],
+        "cases": [["", null], ["4500", null], ["50%", null]],
+        "basis": "Employee marginal PIT + municipal surcharge enum (4280 / 4815 / 5350 bps)"
+      }
+    },
+    "boundaries": {
+      "mealEmployerCap2026Cliff": {
+        "field": "employerSharePerDayEur",
+        "outputId": "mealCompliant",
+        "evaluationDate": "2026-06-01",
+        "before": ["8.90", true],
+        "at": ["8.91", true],
+        "after": ["8.92", false],
+        "basis": "2026 RSZ meal voucher employer cap €8.91/day: <= €8.91 compliant, €8.92 non-compliant"
+      },
+      "mealEmployeeMinCliff": {
+        "field": "employeeSharePerDayEur",
+        "outputId": "mealCompliant",
+        "evaluationDate": "2026-06-01",
+        "before": ["1.08", false],
+        "at": ["1.09", true],
+        "after": ["1.10", false],
+        "basis": "RSZ statutory minimum €1.09/day employee share (with €8.91 employer: €1.08 < €1.09 fails min; €1.09 = €10.00 passes; €1.10 pushes nominal to €10.01 > €10.00 cap)"
+      },
+      "ecoCap250Cliff": {
+        "field": "annualEcochequesEur",
+        "outputId": "ecoCompliant",
+        "evaluationDate": "2026-06-01",
+        "before": ["249.99", true],
+        "at": ["250.00", true],
+        "after": ["250.01", false],
+        "basis": "CAO nr. 98 full-time ecocheque annual ceiling €250.00: <= €250.00 compliant, €250.01 non-compliant"
+      }
+    }
+  },
+  "cases": [
+    ["O01", "LAW-SPEC Case 1 (Default 2026 cao10 max €10/day = €8.91 + €1.09, 220d, €250 eco)", {}, {"mealCapEmployerCents": 891, "mealCapNominalCents": 1000, "nominalPerDayCents": 1000, "mealCompliant": true, "annualNominalMealCents": 220000, "annualEmployerMealCents": 196020, "annualEmployeeMealCents": 23980, "ecoProratedCapCents": 25000, "ecoCompliant": true, "allCompliant": true, "totalEmployerPerksCents": 221020, "totalPurchasingPowerCents": 245000, "monthlyEmployerPerksCents": 18418, "grossEquivAnnualCents": 490358, "grossEmployerCostCents": 612948, "employerSavingsCents": 391928, "employerSavingsBps": 6394}, "2026 max: 220*(8.91+1.09)=2200.00 nominal, 1960.20 er, 239.80 emp; +250 eco=2210.20 net perks"],
+    ["O02", "LAW-SPEC Case 2 (Legacy €8/day = €6.91 + €1.09, 20 workdays/mo, cao8)", {"mealRegime": "cao8", "employerSharePerDayEur": "6.91", "employeeSharePerDayEur": "1.09", "workedDays": "20", "annualEcochequesEur": "0.00"}, {"mealCapEmployerCents": 691, "mealCapNominalCents": 800, "nominalPerDayCents": 800, "mealCompliant": true, "annualNominalMealCents": 16000, "annualEmployerMealCents": 13820, "annualEmployeeMealCents": 2180, "totalEmployerPerksCents": 13820, "totalPurchasingPowerCents": 16000}, "Legacy €8/day * 20d = €160.00 nominal, €138.20 employer, €21.80 employee"],
+    ["O03", "LAW-SPEC Case 3 (Employer €9.00 > €8.91 2026 cap -> mealCompliant false)", {"employerSharePerDayEur": "9.00", "employeeSharePerDayEur": "1.09"}, {"nominalPerDayCents": 1009, "mealCompliant": false, "allCompliant": false, "annualEmployerMealCents": 198000, "annualNominalMealCents": 221980}, "Employer €9.00 exceeds 2026 €8.91 cap -> mealCompliant=false"],
+    ["O04", "LAW-SPEC Case 4 (Employee €1.00 < €1.09 statutory min -> mealCompliant false)", {"employerSharePerDayEur": "6.91", "employeeSharePerDayEur": "1.00"}, {"nominalPerDayCents": 791, "mealCompliant": false, "allCompliant": false, "annualEmployeeMealCents": 22000}, "Employee €1.00 below €1.09 statutory min -> mealCompliant=false"],
+    ["O05", "LAW-SPEC Case 5a (Ecocheques €250/yr exact cap -> ecoCompliant true)", {"annualEcochequesEur": "250.00"}, {"ecoProratedCapCents": 25000, "ecoCompliant": true, "allCompliant": true}, "Full-time 100% FTE 12m exact €250.00 cap -> ecoCompliant=true"],
+    ["O06", "LAW-SPEC Case 5b (Ecocheques €300/yr > €250 cap -> ecoCompliant false)", {"annualEcochequesEur": "300.00"}, {"ecoProratedCapCents": 25000, "ecoCompliant": false, "allCompliant": false, "totalEmployerPerksCents": 226020}, "€300.00 exceeds €250.00 cap -> ecoCompliant=false"],
+    ["O07", "CLIFF 2026 employer cap - 1c (€8.90 + €1.09 = €9.99 -> compliant)", {"employerSharePerDayEur": "8.90", "employeeSharePerDayEur": "1.09"}, {"nominalPerDayCents": 999, "mealCompliant": true, "annualEmployerMealCents": 195800}, "€8.90 <= €8.91 and €9.99 <= €10.00 -> compliant"],
+    ["O08", "CLIFF 2026 employer cap + 1c (€8.92 + €1.09 = €10.01 -> non-compliant)", {"employerSharePerDayEur": "8.92", "employeeSharePerDayEur": "1.09"}, {"nominalPerDayCents": 1001, "mealCompliant": false, "allCompliant": false}, "€8.92 > €8.91 -> non-compliant"],
+    ["O09", "CLIFF employee min - 1c (€8.91 + €1.08 = €9.99 -> non-compliant)", {"employerSharePerDayEur": "8.91", "employeeSharePerDayEur": "1.08"}, {"nominalPerDayCents": 999, "mealCompliant": false, "allCompliant": false}, "€1.08 < €1.09 statutory min -> non-compliant"],
+    ["O10", "CLIFF nominal cap exceeded via employee share (€8.91 + €1.10 = €10.01 -> non-compliant)", {"employerSharePerDayEur": "8.91", "employeeSharePerDayEur": "1.10"}, {"nominalPerDayCents": 1001, "mealCompliant": false, "allCompliant": false}, "Nominal €10.01 > €10.00 2026 cap -> non-compliant"],
+    ["O11", "Valid €10.00 split with higher employee share (€8.00 + €2.00 = €10.00 -> compliant)", {"employerSharePerDayEur": "8.00", "employeeSharePerDayEur": "2.00"}, {"nominalPerDayCents": 1000, "mealCompliant": true, "annualEmployerMealCents": 176000, "annualEmployeeMealCents": 44000, "annualNominalMealCents": 220000}, "€8.00 <= €8.91, €2.00 >= €1.09, €10.00 <= €10.00 -> compliant"],
+    ["O12", "Legacy cao8 full year (€6.91 + €1.09, 220d, €250 eco -> compliant)", {"mealRegime": "cao8", "employerSharePerDayEur": "6.91", "employeeSharePerDayEur": "1.09"}, {"mealCapEmployerCents": 691, "mealCapNominalCents": 800, "nominalPerDayCents": 800, "mealCompliant": true, "annualNominalMealCents": 176000, "annualEmployerMealCents": 152020, "annualEmployeeMealCents": 23980, "totalEmployerPerksCents": 177020, "totalPurchasingPowerCents": 201000}, "Legacy 2025 full year: 220*6.91=1520.20 + 250 = 1770.20"],
+    ["O13", "Legacy cao8 rejects 2026 €8.91 employer share (mealCompliant false)", {"mealRegime": "cao8", "employerSharePerDayEur": "8.91", "employeeSharePerDayEur": "1.09"}, {"mealCapEmployerCents": 691, "mealCapNominalCents": 800, "mealCompliant": false, "allCompliant": false}, "Under legacy cao8 cap €6.91, €8.91 is non-compliant"],
+    ["O14", "Legacy cao8 cap + 1c (€6.92 + €1.09 = €8.01 -> non-compliant)", {"mealRegime": "cao8", "employerSharePerDayEur": "6.92", "employeeSharePerDayEur": "1.09"}, {"nominalPerDayCents": 801, "mealCompliant": false}, "€6.92 > €6.91 legacy cap -> non-compliant"],
+    ["O15", "Legacy cao8 nominal €8.00 via €6.00 + €2.00 -> compliant", {"mealRegime": "cao8", "employerSharePerDayEur": "6.00", "employeeSharePerDayEur": "2.00"}, {"nominalPerDayCents": 800, "mealCompliant": true, "annualEmployerMealCents": 132000, "annualEmployeeMealCents": 44000}, "€6.00 <= €6.91, €2.00 >= €1.09, €8.00 <= €8.00 -> compliant"],
+    ["O16", "2026 cao10 accepts legacy €6.91 + €1.09 = €8.00 (compliant)", {"mealRegime": "cao10", "employerSharePerDayEur": "6.91", "employeeSharePerDayEur": "1.09"}, {"nominalPerDayCents": 800, "mealCompliant": true, "annualEmployerMealCents": 152020}, "€6.91 <= €8.91 under 2026 cao10 -> compliant"],
+    ["O17", "ZERO meal vouchers (€0.00 + €0.00) -> mealCompliant true (no vouchers issued)", {"employerSharePerDayEur": "0.00", "employeeSharePerDayEur": "0.00"}, {"nominalPerDayCents": 0, "mealCompliant": true, "annualNominalMealCents": 0, "annualEmployerMealCents": 0, "totalEmployerPerksCents": 25000, "allCompliant": true}, "Zero voucher nominal -> mealCompliant=true; eco €250 only"],
+    ["O18", "ZERO employer share + €1.09 employee -> mealCompliant true", {"employerSharePerDayEur": "0.00", "employeeSharePerDayEur": "1.09"}, {"nominalPerDayCents": 109, "mealCompliant": true, "annualEmployerMealCents": 0, "annualEmployeeMealCents": 23980}, "€0.00 <= €8.91 and €1.09 >= €1.09 -> compliant"],
+    ["O19", "ZERO workedDays (0d) + €0 eco -> all totals 0, savingsBps 0", {"workedDays": "0", "annualEcochequesEur": "0.00"}, {"annualNominalMealCents": 0, "annualEmployerMealCents": 0, "annualEmployeeMealCents": 0, "totalEmployerPerksCents": 0, "totalPurchasingPowerCents": 0, "monthlyEmployerPerksCents": 0, "grossEquivAnnualCents": 0, "grossEmployerCostCents": 0, "employerSavingsCents": 0, "employerSavingsBps": 0, "allCompliant": true}, "All zero perks -> zero gross equiv and 0 savingsBps (no div-by-zero)"],
+    ["O20", "MAX workedDays (366 leap year) at 2026 max €10/day", {"workedDays": "366", "annualEcochequesEur": "250.00"}, {"annualNominalMealCents": 366000, "annualEmployerMealCents": 326106, "annualEmployeeMealCents": 39894, "totalEmployerPerksCents": 351106, "totalPurchasingPowerCents": 391000}, "366 * 8.91 = 3261.06; +250 = 3511.06"],
+    ["O21", "CLIFF eco cap - 1c (€249.99 -> ecoCompliant true)", {"annualEcochequesEur": "249.99"}, {"ecoProratedCapCents": 25000, "ecoCompliant": true, "allCompliant": true}, "€249.99 <= €250.00 -> compliant"],
+    ["O22", "CLIFF eco cap + 1c (€250.01 -> ecoCompliant false)", {"annualEcochequesEur": "250.01"}, {"ecoProratedCapCents": 25000, "ecoCompliant": false, "allCompliant": false}, "€250.01 > €250.00 -> non-compliant"],
+    ["O23", "Part-time 80% FTE, 12 months -> eco cap €200.00 (exact €200 compliant)", {"ftePct": "80", "workedMonths": "12", "annualEcochequesEur": "200.00", "workedDays": "176"}, {"ecoProratedCapCents": 20000, "ecoCompliant": true, "annualEmployerMealCents": 156816, "totalEmployerPerksCents": 176816}, "250 * 80% = €200.00 cap; 176*8.91=1568.16 + 200 = 1768.16"],
+    ["O24", "Part-time 80% FTE, 12 months with €200.01 eco -> ecoCompliant false", {"ftePct": "80", "workedMonths": "12", "annualEcochequesEur": "200.01"}, {"ecoProratedCapCents": 20000, "ecoCompliant": false, "allCompliant": false}, "€200.01 > €200.00 prorated cap -> non-compliant"],
+    ["O25", "Half-time 50% FTE, 12 months -> eco cap €125.00", {"ftePct": "50", "workedMonths": "12", "annualEcochequesEur": "125.00"}, {"ecoProratedCapCents": 12500, "ecoCompliant": true}, "250 * 50% = €125.00 cap"],
+    ["O26", "Full-time 100% FTE, 6 months -> eco cap €125.00", {"ftePct": "100", "workedMonths": "6", "annualEcochequesEur": "125.00"}, {"ecoProratedCapCents": 12500, "ecoCompliant": true}, "250 * 6/12 = €125.00 cap"],
+    ["O27", "Part-time 80% FTE, 6 months -> eco cap €100.00", {"ftePct": "80", "workedMonths": "6", "annualEcochequesEur": "100.00"}, {"ecoProratedCapCents": 10000, "ecoCompliant": true}, "250 * 80% * 6/12 = €100.00 cap"],
+    ["O28", "HALF_UP eco proration: 100% FTE, 1 month -> 25000/12 = 2083.33 -> €20.83", {"ftePct": "100", "workedMonths": "1", "annualEcochequesEur": "20.83"}, {"ecoProratedCapCents": 2083, "ecoCompliant": true}, "25000 * 1 / 12 = 2083.33 -> HALF_UP 2083c (€20.83)"],
+    ["O29", "HALF_UP eco proration: 100% FTE, 7 months -> 175000/12 = 14583.33 -> €145.83", {"ftePct": "100", "workedMonths": "7", "annualEcochequesEur": "145.83"}, {"ecoProratedCapCents": 14583, "ecoCompliant": true}, "25000 * 7 / 12 = 14583.33 -> 14583c (€145.83)"],
+    ["O30", "HALF_UP eco proration tie: 10% FTE, 1 month -> 25000*10/1200 = 208.33 -> €2.08", {"ftePct": "10", "workedMonths": "1", "annualEcochequesEur": "2.08"}, {"ecoProratedCapCents": 208, "ecoCompliant": true}, "25000 * 10 / 1200 = 208.33 -> 208c (€2.08)"],
+    ["O31", "Marginal PIT 42.80% (4280 bps) gross salary equivalence", {"marginalTaxBps": "4280"}, {"totalEmployerPerksCents": 221020, "grossEquivAnnualCents": 444494, "grossEmployerCostCents": 555618, "employerSavingsCents": 334598, "employerSavingsBps": 6022}, "netRetention = 0.8693*0.5720 = 0.4972396; 221020/0.4972396 = 444493.96 -> 444494; *1.25 = 555617.5 -> 555618"],
+    ["O32", "Marginal PIT 53.50% (5350 bps) gross salary equivalence", {"marginalTaxBps": "5350"}, {"totalEmployerPerksCents": 221020, "grossEquivAnnualCents": 546775, "grossEmployerCostCents": 683469, "employerSavingsCents": 462449, "employerSavingsBps": 6766}, "netRetention = 0.8693*0.4650 = 0.4042245; 221020/0.4042245 = 546775.37 -> 546775; *1.25 = 683468.75 -> 683469"],
+    ["O33", "WINDOW START 2026-01-01: Default 2026 cao10 max active", {}, {"mealCapEmployerCents": 891, "mealCapNominalCents": 1000, "mealCompliant": true, "totalEmployerPerksCents": 221020}, "2026 €10 meal voucher Royal Decree effective start 2026-01-01", "2026-01-01", "boundary"],
+    ["O34", "WINDOW END 2026-12-31: Default 2026 cao10 max active", {}, {"mealCapEmployerCents": 891, "mealCapNominalCents": 1000, "mealCompliant": true, "totalEmployerPerksCents": 221020}, "2026 active law window end 2026-12-31", "2026-12-31", "boundary"]
+  ]
+}
