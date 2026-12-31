@@ -125,7 +125,8 @@ const messages = {
     "latest": "Already up to date.",
     "updated": "Update saved. It will apply next time you open the app.",
     "updateFailed": "Update failed. Try again when online.",
-    "shareSummaryTemplate": "BE Meal & Eco Cheques Comparison\nNet perks: {net}/yr ({monthly}/mo)\n- Meal vouchers: {meal}\n- Ecocheques: {eco}\n- Home-office: {home}\nGross salary equiv.: {gross}/yr\nEmployer cost: {erPerks} vs {erGross} gross (-{savedPct}%)"
+    "shareSummaryTemplate": "BE Meal & Eco Cheques Comparison\nNet perks: {net}/yr ({monthly}/mo)\n- Meal vouchers: {meal}\n- Ecocheques: {eco}\n- Home-office: {home}\nGross salary equiv.: {gross}/yr\nEmployer cost: {erPerks} vs {erGross} gross (-{savedPct}%)",
+    "shareApp": "Share this app"
   },
   "nl": {
     "name": "Nederlands (BE)",
@@ -249,7 +250,8 @@ const messages = {
     "latest": "Al up-to-date.",
     "updated": "Update opgeslagen. Wordt toegepast bij opnieuw openen.",
     "updateFailed": "Update mislukt. Probeer opnieuw wanneer u online bent.",
-    "shareSummaryTemplate": "BE Maaltijd- & Ecocheques Vergelijking\nNetto voordelen: {net}/jr ({monthly}/mnd)\n- Maaltijdcheques: {meal}\n- Ecocheques: {eco}\n- Thuiswerk: {home}\nBruto-equivalent: {gross}/jr\nWerkgeverskost: {erPerks} vs {erGross} bruto (-{savedPct}%)"
+    "shareSummaryTemplate": "BE Maaltijd- & Ecocheques Vergelijking\nNetto voordelen: {net}/jr ({monthly}/mnd)\n- Maaltijdcheques: {meal}\n- Ecocheques: {eco}\n- Thuiswerk: {home}\nBruto-equivalent: {gross}/jr\nWerkgeverskost: {erPerks} vs {erGross} bruto (-{savedPct}%)",
+    "shareApp": "Deel deze app"
   }
 };
 
